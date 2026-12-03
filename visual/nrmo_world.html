@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>NRMO 世界像 — 一目でわかる全体図 (v7.3)</title>
+<style>
+  html,body{margin:0;background:#0d1117;}
+  body{display:flex;justify-content:center;}
+  svg{width:100%;max-width:1920px;height:auto;display:block;font-family:"Hiragino Sans","Noto Sans JP","IPAPGothic","IPAGothic","WenQuanYi Zen Hei",sans-serif;}
+  .t{fill:#e6edf3}
+  .m{fill:#9fb0c3}
+  .h{font-weight:700}
+  @keyframes pulse{0%,100%{opacity:.55}50%{opacity:1}}
+  .pulse{animation:pulse 3s ease-in-out infinite}
+  @keyframes flow{to{stroke-dashoffset:-40}}
+  .flow{stroke-dasharray:8 8;animation:flow 1.2s linear infinite}
+</style>
+</head>
+<body>
+<svg viewBox="0 0 1920 1200" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="ruin" cx="50%" cy="50%" r="50%">
+      <stop offset="55%" stop-color="#3a0d12" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#7a1520" stop-opacity=".85"/>
+    </radialGradient>
+    <radialGradient id="safe" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#16623f" stop-opacity=".55"/>
+      <stop offset="100%" stop-color="#0f3d2b" stop-opacity=".35"/>
+    </radialGradient>
+    <marker id="ar" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#9fb0c3"/>
+    </marker>
+    <marker id="arg" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#f2cc60"/>
+    </marker>
+    <clipPath id="clipSafe"><circle cx="960" cy="540" r="205"/></clipPath>
+  </defs>
+
+  <rect width="1920" height="1200" fill="#0d1117"/>
+
+  <!-- ===== Title ===== -->
+  <text x="960" y="52" text-anchor="middle" class="t h" font-size="40">NRMO 世界像 ― 「破滅だけを取り除く」意思決定アーキテクチャ</text>
+  <text x="960" y="86" text-anchor="middle" class="m" font-size="21">Non-Ruin Maximizing Objective  Integrated System v7.3  ／  生存は制約、成果・意味・価値は目的ではない</text>
+
+  <!-- ===== Authority chain ===== -->
+  <g transform="translate(0,112)">
+    <rect x="200" y="0" width="360" height="74" rx="14" fill="#1f2a44" stroke="#58a6ff" stroke-width="2"/>
+    <text x="380" y="31" text-anchor="middle" class="t h" font-size="24">人間(Human Sovereign)</text>
+    <text x="380" y="58" text-anchor="middle" class="m" font-size="17">最終権限は常に人間</text>
+
+    <path d="M562,37 H640" stroke="#9fb0c3" stroke-width="3" marker-end="url(#ar)"/>
+
+    <rect x="650" y="0" width="360" height="74" rx="14" fill="#2d2a14" stroke="#f2cc60" stroke-width="2"/>
+    <text x="830" y="31" text-anchor="middle" class="t h" font-size="24">Vision(北極星)</text>
+    <text x="830" y="58" text-anchor="middle" class="m" font-size="17">人間が持つ ― NRMO は持たない</text>
+
+    <path d="M1012,37 H1090" stroke="#9fb0c3" stroke-width="3" marker-end="url(#ar)"/>
+
+    <rect x="1100" y="0" width="300" height="74" rx="14" fill="#13321f" stroke="#3fb950" stroke-width="2"/>
+    <text x="1250" y="31" text-anchor="middle" class="t h" font-size="24">NRMO</text>
+    <text x="1250" y="58" text-anchor="middle" class="m" font-size="17">許容性と破滅拒否の層</text>
+
+    <path d="M1402,37 H1470" stroke="#9fb0c3" stroke-width="3" marker-end="url(#ar)"/>
+
+    <rect x="1480" y="0" width="240" height="74" rx="14" fill="#1b2230" stroke="#8b949e" stroke-width="2"/>
+    <text x="1600" y="31" text-anchor="middle" class="t h" font-size="24">Engines</text>
+    <text x="1600" y="58" text-anchor="middle" class="m" font-size="17">許容集合の中で探索</text>
+  </g>
+  <text x="960" y="218" text-anchor="middle" fill="#f2cc60" font-size="19">NRMO は「決定を助ける枠組み」であって「価値体系」ではない ― 読み手が主権者、NRMO は道具</text>
+
+  <!-- ===== CENTER: the world picture ===== -->
+  <g>
+    <!-- ruin zone -->
+    <circle cx="960" cy="540" r="300" fill="url(#ruin)"/>
+    <circle cx="960" cy="540" r="300" fill="none" stroke="#7a1520" stroke-width="2" stroke-dasharray="3 9"/>
+    <!-- safe zone -->
+    <circle cx="960" cy="540" r="205" fill="url(#safe)"/>
+    <!-- veto boundary -->
+    <circle cx="960" cy="540" r="205" fill="none" stroke="#3fb950" stroke-width="6" class="pulse"/>
+    <circle cx="960" cy="540" r="217" fill="none" stroke="#3fb950" stroke-width="1.5" stroke-dasharray="2 8" opacity=".7"/>
+
+    <!-- animated agents -->
+    <g id="agents"></g>
+    <g id="rejects"></g>
+
+    <text x="960" y="470" text-anchor="middle" class="t h" font-size="30">許容集合 A<tspan font-size="20" dy="6">t</tspan></text>
+    <text x="960" y="508" text-anchor="middle" class="m" font-size="18">Strong Engine Ω Full が</text>
+    <text x="960" y="532" text-anchor="middle" class="m" font-size="18">自由に探索・最適化する領域</text>
+    <text x="960" y="596" text-anchor="middle" fill="#7ee787" font-size="17">状態 (R, E, G, O, K, X)</text>
+    <text x="960" y="620" text-anchor="middle" fill="#7ee787" font-size="17">Optionality O ≈ log|A(S)| を保つ</text>
+
+    <!-- labels -->
+    <text x="960" y="292" text-anchor="middle" fill="#3fb950" class="h" font-size="22">境界 = NRMO Core(拒否権)</text>
+    <text x="960" y="316" text-anchor="middle" fill="#7ee787" font-size="17">YES / NO / HOLD だけを出す ― 助言も最適化もしない</text>
+    <text x="960" y="808" text-anchor="middle" fill="#ff7b72" class="h" font-size="22">吸収的破滅(ruin)― 一度入ると戻れない</text>
+    <text x="960" y="832" text-anchor="middle" fill="#ffa198" font-size="17">ひとつの軌道しか生きられない(非エルゴード性)</text>
+  </g>
+
+
+  <!-- ===== LEFT: individual ===== -->
+  <g transform="translate(40,250)">
+    <rect width="590" height="590" rx="18" fill="#101a2b" stroke="#58a6ff" stroke-width="2"/>
+    <text x="295" y="46" text-anchor="middle" class="t h" font-size="30">個人スケール:NRMO</text>
+    <text x="295" y="74" text-anchor="middle" class="m" font-size="17">NRMO_Origin(拒否権のみ・固定4ルール)→ 強化型 NRMO(v6.4)</text>
+
+    <!-- veto -->
+    <rect x="25" y="96" width="540" height="94" rx="12" fill="#13321f" stroke="#3fb950"/>
+    <text x="45" y="128" fill="#7ee787" class="h" font-size="21">① 拒否権  NRMO Core</text>
+    <text x="45" y="156" class="m" font-size="17">許容集合 A_t を構成。破滅に触れる行動は無効。</text>
+    <text x="45" y="178" class="m" font-size="17">土台:DAG(循環なし・不可逆ノードは隔離・伝播は局所)</text>
+
+    <!-- search -->
+    <rect x="25" y="204" width="540" height="94" rx="12" fill="#1b2230" stroke="#8b949e"/>
+    <text x="45" y="236" class="t h" font-size="21">② 探索  Strong Engine Ω Full</text>
+    <text x="45" y="264" class="m" font-size="17">A_t の中だけで最適な a_t を選ぶ。境界は変更できない。</text>
+    <text x="45" y="286" class="m" font-size="17">変異・合成・発明で候補を生成、反実仮想の後悔で学習。</text>
+
+    <!-- tuning -->
+    <rect x="25" y="312" width="540" height="94" rx="12" fill="#241a38" stroke="#a371f7"/>
+    <text x="45" y="344" fill="#d2a8ff" class="h" font-size="21">③ 調整  Adaptive Tuning Layer</text>
+    <text x="45" y="372" class="m" font-size="17">非対称ヒステリシス・連続モード空間・オンライン bandit。</text>
+    <text x="45" y="394" class="m" font-size="17">閾値は動かすが、NRMO のスコアには入らない。</text>
+
+    <!-- 13 enhancements -->
+    <rect x="25" y="420" width="540" height="150" rx="12" fill="#161d2c" stroke="#30363d"/>
+    <text x="45" y="450" class="t h" font-size="21">13 の強化(A〜M)の例</text>
+    <text x="45" y="480" class="m" font-size="17">・保険層(破滅時の救済プール)</text>
+    <text x="45" y="505" class="m" font-size="17">・共有された失敗記憶 ・累積ドリフト監視</text>
+    <text x="45" y="530" class="m" font-size="17">・階層的 Optionality(個人0.4 + …)</text>
+    <text x="45" y="555" class="m" font-size="17">・受動的破滅の早期検知</text>
+  </g>
+
+  <!-- ===== RIGHT: collective ===== -->
+  <g transform="translate(1290,250)">
+    <rect width="590" height="590" rx="18" fill="#101a2b" stroke="#f0883e" stroke-width="2"/>
+    <text x="295" y="46" text-anchor="middle" class="t h" font-size="30">集団スケール:NRMO_Collective</text>
+    <text x="295" y="74" text-anchor="middle" class="m" font-size="17">同じ構造(拒否→探索)を家族・系譜・文明に拡張</text>
+
+    <rect x="25" y="96" width="540" height="150" rx="12" fill="#13321f" stroke="#3fb950"/>
+    <text x="45" y="126" fill="#7ee787" class="h" font-size="21">① 拒否権  Collective Core(4ルール)</text>
+    <text x="45" y="153" class="m" font-size="17">1 プールを安全床以下に枯渇させない</text>
+    <text x="45" y="177" class="m" font-size="17">2 救済率の上限(人口の30%=モラルハザード境界)</text>
+    <text x="45" y="201" class="m" font-size="17">3 常に一方的な文明間契約は禁止</text>
+    <text x="45" y="225" class="m" font-size="17">4 救済依存ドリフトの上限</text>
+
+    <rect x="25" y="260" width="540" height="150" rx="12" fill="#2a1e14" stroke="#f0883e"/>
+    <text x="45" y="290" fill="#ffa657" class="h" font-size="21">② 仕組み  PU(6機構)</text>
+    <text x="45" y="317" class="m" font-size="17">P 多層プール(家族→系譜→文明)  Q 定足数協調</text>
+    <text x="45" y="341" class="m" font-size="17">R 戦略の継承  S 連帯状態(衝撃の吸収率)</text>
+    <text x="45" y="365" class="m" font-size="17">T 伝統との行動ブレンド  U 超長期の割引</text>
+    <text x="45" y="394" fill="#8b949e" font-size="15">信仰共同体が自然に持つ生存機構を、設計として取り込む</text>
+
+    <rect x="25" y="424" width="540" height="150" rx="12" fill="#1b2230" stroke="#8b949e"/>
+    <text x="45" y="454" class="t h" font-size="21">③ 探索  Collective Strong Engine(WAB 6機構)</text>
+    <text x="45" y="481" class="m" font-size="17">予測トリガー ・ トリアージ(救う順序)</text>
+    <text x="45" y="505" class="m" font-size="17">プール再配分 ・ 文明間保険</text>
+    <text x="45" y="529" class="m" font-size="17">集団構成の候補探索 ・ ドリフト制御</text>
+    <text x="45" y="557" fill="#8b949e" font-size="15">多様性(Shannon entropy)を失敗回避でなく目的に含める</text>
+  </g>
+
+  <!-- connectors left/right to center -->
+  <path d="M632,545 H742" stroke="#58a6ff" stroke-width="3" class="flow" marker-end="url(#ar)"/>
+  <path d="M1288,545 H1178" stroke="#f0883e" stroke-width="3" class="flow" marker-end="url(#ar)"/>
+  <text x="690" y="530" text-anchor="middle" class="m" font-size="15">同じ構造</text>
+  <text x="1232" y="530" text-anchor="middle" class="m" font-size="15">同じ構造</text>
+
+  <!-- ===== Scale ladder ===== -->
+  <g transform="translate(40,860)">
+    <text x="0" y="22" class="t h" font-size="22">どのスケールでも「拒否権 → 探索」(順序は逆にならない)</text>
+    <g font-size="20">
+      <rect x="0" y="40" width="400" height="60" rx="30" fill="#13321f" stroke="#3fb950"/>
+      <text x="200" y="77" text-anchor="middle" class="t">個人 ― NRMO Core / Ω Full</text>
+      <path d="M404,70 H452" stroke="#9fb0c3" stroke-width="3" marker-end="url(#ar)"/>
+      <rect x="456" y="40" width="400" height="60" rx="30" fill="#13321f" stroke="#3fb950"/>
+      <text x="656" y="77" text-anchor="middle" class="t">家族・系譜 ― 多層プール</text>
+      <path d="M860,70 H908" stroke="#9fb0c3" stroke-width="3" marker-end="url(#ar)"/>
+      <rect x="912" y="40" width="400" height="60" rx="30" fill="#13321f" stroke="#3fb950"/>
+      <text x="1112" y="77" text-anchor="middle" class="t">文明 ― Collective Core / Engine</text>
+      <path d="M1316,70 H1364" stroke="#9fb0c3" stroke-width="3" marker-end="url(#ar)"/>
+      <rect x="1368" y="40" width="472" height="60" rx="30" fill="#161d2c" stroke="#6e7681" stroke-dasharray="6 6"/>
+      <text x="1604" y="77" text-anchor="middle" class="m">文明間 ― 相互保険(NPMO は将来の別巻)</text>
+    </g>
+  </g>
+
+  <!-- ===== Evidence ===== -->
+  <g transform="translate(40,985)">
+    <rect width="1840" height="190" rx="16" fill="#0f1620" stroke="#30363d"/>
+    <text x="30" y="40" class="t h" font-size="22">シミュレーションの結果(9文明・75世代・約3000年)</text>
+
+    <rect x="30" y="58" width="570" height="112" rx="12" fill="#13321f" stroke="#3fb950"/>
+    <text x="315" y="92" text-anchor="middle" fill="#7ee787" class="h" font-size="21">平和な世界 → 個人 NRMO が優位</text>
+    <text x="315" y="122" text-anchor="middle" class="m" font-size="17">例 Japan 2.170(Collective 1.699)/ China 2.182</text>
+    <text x="315" y="148" text-anchor="middle" class="m" font-size="17">平時の効率は個人型が高い</text>
+
+    <rect x="635" y="58" width="570" height="112" rx="12" fill="#2a1e14" stroke="#f0883e"/>
+    <text x="920" y="92" text-anchor="middle" fill="#ffa657" class="h" font-size="21">破局的な世界 → Collective が優位</text>
+    <text x="920" y="122" text-anchor="middle" class="m" font-size="17">例 IndigenousAmericas 0.195 → 0.890</text>
+    <text x="920" y="148" text-anchor="middle" class="m" font-size="17">非宗教の枠組みが信仰共同体 0.752 を初めて上回る</text>
+
+    <rect x="1240" y="58" width="570" height="112" rx="12" fill="#161d2c" stroke="#58a6ff"/>
+    <text x="1525" y="92" text-anchor="middle" fill="#79c0ff" class="h" font-size="21">平時の効率 ⇄ 危機の生存:消せないトレードオフ</text>
+    <text x="1525" y="122" text-anchor="middle" class="m" font-size="17">実装版 v2.5 の総合生存率 66.8%(旧 61%)</text>
+    <text x="1525" y="148" text-anchor="middle" class="m" font-size="17">最難世界 Vulnerable 5% → 26%</text>
+  </g>
+
+  <text x="960" y="1192" text-anchor="middle" fill="#6e7681" font-size="14">出典:NRMO Integrated System v7.3(Takashi Ikeya)の要旨・Part I・第47章から要約。数値はPDF記載の値。</text>
+
+</svg>
+<script>
+(function(){
+  const NS="http://www.w3.org/2000/svg", cx=960, cy=540, R=205;
+  const g=document.getElementById('agents'), rj=document.getElementById('rejects');
+  const N=22, ag=[];
+  function mk(c,r){const e=document.createElementNS(NS,'circle');e.setAttribute('r',r);e.setAttribute('fill',c);return e;}
+  for(let i=0;i<N;i++){
+    const a=Math.random()*6.283, d=Math.sqrt(Math.random())*(R-30);
+    const o={x:cx+Math.cos(a)*d,y:cy+Math.sin(a)*d,vx:(Math.random()-.5)*1.4,vy:(Math.random()-.5)*1.4,e:mk('#7ee787',4.5)};
+    g.appendChild(o.e);ag.push(o);
+  }
+  // probes that approach the boundary from inside and are bounced (rejected)
+  const probes=[];
+  for(let i=0;i<5;i++){
+    const e=mk('#ffa198',5);rj.appendChild(e);
+    probes.push({e,a:Math.random()*6.283,t:Math.random()*100});
+  }
+  const ghosts=[];
+  function frame(){
+    ag.forEach(o=>{
+      o.vx+=(Math.random()-.5)*.25;o.vy+=(Math.random()-.5)*.25;
+      const s=Math.hypot(o.vx,o.vy);if(s>1.8){o.vx*=1.8/s;o.vy*=1.8/s;}
+      o.x+=o.vx;o.y+=o.vy;
+      const dx=o.x-cx,dy=o.y-cy,d=Math.hypot(dx,dy);
+      if(d>R-14){const nx=dx/d,ny=dy/d,dot=o.vx*nx+o.vy*ny;o.vx-=2*dot*nx;o.vy-=2*dot*ny;o.x=cx+nx*(R-15);o.y=cy+ny*(R-15);}
+      o.e.setAttribute('cx',o.x);o.e.setAttribute('cy',o.y);
+    });
+    probes.forEach(p=>{
+      p.t+=1;const ph=(p.t%240)/240; // 0..1
+      let r;
+      if(ph<.55) r=R-70+ph/.55*(R+55-(R-70)); // goes outward past the line
+      else r=R+55-(ph-.55)/.45*(R+55-(R-90)); // returns
+      // rejection: stop at boundary visually
+      const rr=Math.min(r,R+8);
+      p.e.setAttribute('cx',cx+Math.cos(p.a)*rr);
+      p.e.setAttribute('cy',cy+Math.sin(p.a)*rr);
+      p.e.setAttribute('opacity',ph>.45&&ph<.62?1:.55);
+      if(ph>.99) p.a=Math.random()*6.283;
+    });
+    requestAnimationFrame(frame);
+  }
+  frame();
+})();
+</script>
+</body>
+</html>
