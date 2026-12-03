@@ -105,6 +105,18 @@ gap = 1 / lam - math.exp(-lam) / (1 - math.exp(-lam))
 check("t3_gap_exact_lambda3", close(gap, 0.2809376, 1e-6), f"gap={gap:.7f} (published text: 0.333)")
 
 
+# Unnormalised form used by the implementation (R1-FIX ch34):
+#   eps_max(B) = floor + Delta * (1 - exp(-k B));  f(1) = floor + Delta*(1 - exp(-k)) < eps_global
+gap_un = (1 - math.exp(-lam)) / lam
+check("t3_gap_unnormalized_lambda3", close(gap_un, 0.3166, 2e-4) and close(1 - math.exp(-lam), 0.9502, 1e-4),
+      f"gap={gap_un:.4f} (31.7%), f(1)={1 - math.exp(-lam):.4f}*Delta < Delta")
+ks = [0.01 * i for i in range(1, 3000)]
+mono_un = all((1 - (1 - math.exp(-b)) / b) > (1 - (1 - math.exp(-a)) / a) for a, b in zip(ks, ks[1:]))
+mono_no = all((1 / (1 - math.exp(-b)) - 1 / b) > (1 / (1 - math.exp(-a)) - 1 / a) for a, b in zip(ks, ks[1:]))
+check("t3_mean_allowance_monotone_in_kappa", mono_un and mono_no,
+      "mean allowed risk (int f_kappa) is strictly increasing in kappa for both forms")
+
+
 def f_lam_int(l, n=200000):
     """Numerical integral of f_lambda on [0,1], Delta=1, eps_floor=0."""
     h = 1.0 / n

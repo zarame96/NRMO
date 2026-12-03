@@ -187,8 +187,11 @@ Numerically, $\int f_{100}=0.99\to\varepsilon_{\mathrm{global}}$ (with $\Delta=1
 $\varepsilon_{\mathrm{floor}}=0$): a supremum, not an infimum.
 
 \paragraph{E4-2 The ``33\%'' figure.}
-For $\lambda=3$ the shortfall is the asymptotic $\Delta/3$. The exact value is
-$\tfrac13-\tfrac{e^{-3}}{1-e^{-3}}=0.2809$ (28.1\%). Applies to both Parts.
+For $\lambda=3$ the shortfall is the asymptotic $\Delta/3$. For the normalised $f_\lambda$ of
+the theorem the exact value is $\tfrac13-\tfrac{e^{-3}}{1-e^{-3}}=0.2809$ (28.1\%). For the
+unnormalised form used in the specification and implementation
+($\varepsilon_{\max}(B)=\varepsilon_{\mathrm{floor}}+\Delta(1-e^{-\kappa B})$) it is
+$(1-e^{-3})/3=0.3167$ (31.7\%), so ``33\%'' is close to the implemented form. Applies to both Parts.
 
 \paragraph{E4-3 ``Canonical'' is not justified.}
 The exponential family is not the only family reaching the supremum. For example
@@ -197,18 +200,40 @@ $\int g_k=\varepsilon_{\mathrm{floor}}+\Delta\big(1-\tfrac1{k+1}\big)$, also con
 rate $O(1/k)$. Any family converging pointwise to $\varepsilon_{\mathrm{global}}$ on $(0,1]$
 approaches the supremum by dominated convergence. The exponential family is one example.
 
-\paragraph{E4-4 Open (recorded only).}
-Maximising $\Sigma$ pushes the allowed risk towards $\varepsilon_{\mathrm{global}}$ for all
-$B>0$ (the most permissive direction); safety enters only at $B=0$ through
-$\varepsilon_{\mathrm{floor}}$. The motivation for calling $\Sigma$ a sensitivity
-functional needs author confirmation.
+\paragraph{E4-4 $\Sigma$ is a mean allowance, not a safety criterion (decided).}
+By integration by parts $\Sigma(f)=-\varepsilon_{\mathrm{floor}}+\int_0^1 f$, i.e.\ the
+\emph{mean permitted risk}. Maximising it selects the most permissive curve; safety enters only
+at $B=0$ through $\varepsilon_{\mathrm{floor}}$. The theorem therefore cannot justify
+$\kappa$ as an optimum. \textbf{Decision:} Theorem~3 is downgraded from an optimality statement
+to a characterisation:
+\begin{quote}
+\textbf{Proposition 3$'$ (characterisation).} For $f_\kappa(B)=\varepsilon_{\mathrm{floor}}+
+\Delta(1-e^{-\kappa B})$ (and for its normalised version) the mean permitted risk
+$\int_0^1 f_\kappa$ is strictly increasing in $\kappa$, tends to $\varepsilon_{\mathrm{global}}$
+as $\kappa\to\infty$ with shortfall $\Delta(1-e^{-\kappa})/\kappa=O(\Delta/\kappa)$
+(normalised: $\Delta\big(\tfrac1\kappa-\tfrac{e^{-\kappa}}{1-e^{-\kappa}}\big)$), and
+$\kappa\to0$ gives $\varepsilon_{\mathrm{floor}}$.
+\end{quote}
+$\kappa$ is a risk-appetite parameter chosen by the user (Vision belongs to the user, not to
+NRMO); $\kappa=3$ is a conventional choice, not an optimum. The sentence ``larger $\lambda$ is
+always better from the variational perspective'' (Part~VII Discussion, ``T3 scope'') is
+withdrawn: larger $\kappa$ is more permissive, not better.
 
-\paragraph{E4-5 Algorithm~1.}
-The formula for $\varepsilon_t$ lacks the normalisation $1/(1-e^{-\lambda})$ and does not
-define a normalisation of $B_t$ to $[0,1]$. As printed,
+\paragraph{E4-5 Algorithm~1 and the R1-FIX conditions (decided).}
+The formula for $\varepsilon_t$ lacks the normalisation $1/(1-e^{-\lambda})$. As written,
 $\varepsilon_t(B{=}1)=\varepsilon_{\mathrm{floor}}+\Delta(1-e^{-\lambda})$, i.e.\
-$0.950\Delta$ for $\lambda=3$. Whether to match $f_\lambda$ or to note the difference is
-an author decision.
+$0.950\Delta$ above the floor for $\lambda=3$, whereas the R1-FIX condition ``ceiling at full
+buffer: $\varepsilon_{\max}(1)=\varepsilon_{\mathrm{global}}$'' (\texttt{chapters/ch34\_r1fix\_patch.tex},
+conditions 3) and the class $\mathcal F$ of Theorem~3 ($f(1)=\varepsilon_{\mathrm{global}}$) require
+equality. \textbf{Decision:} keep the formula unchanged and correct the conditions. Normalising
+would raise the allowed risk by up to $0.05\Delta$ at $\kappa=3$, i.e.\ loosen a safety
+threshold, which an erratum must not do. Read condition~3 as
+$\varepsilon_{\max}(1)\le\varepsilon_{\mathrm{global}}$ (an upper bound, approached as
+$\kappa\to\infty$), and $\mathcal F$ with $f(1)\le\varepsilon_{\mathrm{global}}$; the supremum
+$\varepsilon_{\mathrm{global}}$ and the $O(1/\kappa)$ rate are unchanged. The update protocol
+already uses $\varepsilon_t=\min(\varepsilon_{\max}(B_t),\varepsilon_{\mathrm{global}})$, consistent
+with a ceiling. Whether the DecisionCompass implementation uses the same form is not verifiable
+from this repository.
 
 % ---------------------------------------------------------------------
 \section{E5. Theorem 4 (CVaR)}
@@ -258,10 +283,25 @@ Algorithm~1 can drive the long-run ruin probability to $1$. This has the same st
 the Peters (2019) argument cited in the Introduction, so the text is in tension with itself.
 \end{enumerate}
 
-\paragraph{Options (author decision; listed only).}
-(a) set $\varepsilon_{\mathrm{floor}}=0$ and close the allowance as $B_t\to0$;
-(b) introduce a cumulative risk budget $\sum_t\varepsilon_t\le\varepsilon_{\mathrm{total}}$;
-(c) state the guarantee as per-$T$ and record that long-run $q=1$ is possible.
+\paragraph{Decision (two stages).}
+Option~(a) $\varepsilon_{\mathrm{floor}}=0$ is rejected: $\varepsilon_{\mathrm{floor}}>0$ is deliberate
+(R1-FIX condition~2; the ``True Ruin as Hard Constraint'' invariant). Note also that
+$\varepsilon_t$ is an \emph{allowance}, not realised risk; if the realised hazard is small enough
+the problem does not arise.
+\begin{enumerate}
+\item \textbf{Now (option (c)):} state that the guarantee of Algorithm~1 is per horizon $T$ and
+does not bound long-run ruin probability, which may approach $1$ when the realised hazard stays
+bounded away from zero.
+\item \textbf{Proposal for v7.4 (option (b)), not adopted:} a lifetime ruin-budget ledger.
+Each executed action charges its estimated ruin-risk upper bound (the CVaR bound of
+Proposition~4$'$) to a cumulative ledger $L_t$; the allowance becomes
+$\varepsilon_t=\min(\varepsilon_{\max}(B_t),\varepsilon_{\mathrm{total}}-L_{t-1})$; when the ledger
+is exhausted only the hold policy and SAFE\_EXIT remain (their existence follows from the
+corrected Lemma~1). If the charges are valid upper bounds, lifetime ruin probability is at most
+$\varepsilon_{\mathrm{total}}$ by the union bound. This lowers the allowance below
+$\varepsilon_{\mathrm{floor}}$ once the budget is spent, i.e.\ it trades ``avoid paralysis'' against
+``lifetime safety''; that is a value judgement for the Human Sovereign and needs a Canon revision.
+\end{enumerate}
 
 % ---------------------------------------------------------------------
 \section{E7. Overstated wording}
@@ -282,10 +322,18 @@ L39--49 & T2 as a general separation, T4 as log-concave tractability &
 \end{center}
 
 % ---------------------------------------------------------------------
-\section{Open decisions and limits of verification}
-\paragraph{Open (author decisions).}
-Normalisation of $\varepsilon_t$ in Algorithm~1 (E4-5), the motivation of $\Sigma$
-(E4-4), and the treatment of cumulative risk (E6).
+\section{Decisions and limits of verification}
+\paragraph{Decided (2026-12-03).}
+(1) The erratum is not included in v7.3; it is reserved for the next version. (2) The historical
+PDFs (v5.5, v7.2) are regenerated to satisfy the repository's paired-PDF rule. (3) E4-5: formula
+kept, conditions corrected to ``$\le$''. (4) E4-4: Theorem~3 downgraded to a characterisation.
+(5) E6: limitation stated now (option (c)); lifetime ruin-budget ledger proposed for v7.4.
+(6) Versioning: the erratum with the wording and downgrade changes is v7.3.1 (no behavioural
+change); the ledger is v7.4 (behavioural change, Canon revision).
+
+\paragraph{Still open.}
+Adoption of the v7.4 ledger and of $\varepsilon_{\mathrm{total}}$; whether the implementation
+(DecisionCompass) uses the unnormalised $\varepsilon_{\max}$.
 
 \paragraph{Limits.}
 The audit rests on the text of the two chapters and numerical checks; no formal

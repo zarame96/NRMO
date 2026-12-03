@@ -11,7 +11,7 @@
   - **Part V**: `NRMOIntegrated/chapters/ch33_theoretical_foundation_v4.tex`(monograph 版 "v4 corrected")
 - 両章は `NRMO_Complete_v5_5.tex`(歴史的ビルド)と `NRMO_Integrated_System_v7_3.tex`(現行の publication of record)の両方に含まれる。
 - `NORMATIVE_CANON.md` §1 に従い、歴史的資料は破壊せず保存し、権威関係を明示する。この正誤表は本文を上書きしない。本文と食い違う箇所は、この正誤表の側を**監査上の訂正**として読む。
-- **方針:** 案B(本文は保存し、正誤表として追記)。反映先と CI の扱いは決定済み(「決定済み」節)。
+- **方針:** 案B(本文は保存し、正誤表として追記)。反映先・CI・E4-4・E4-5・E6・版番号は決定済み(「決定済み」節)。
 - 以下の「検証」欄は `tools/check_part7_math.py` のチェック名。
 
 ---
@@ -94,12 +94,17 @@
   | (iii) | $\int f_\lambda-\varepsilon_{\mathrm{floor}}=O(1/\lambda)$ | $\varepsilon_{\mathrm{global}}-\int f_\lambda=\Delta\big(\tfrac1\lambda-\tfrac{e^{-\lambda}}{1-e^{-\lambda}}\big)=O(\Delta/\lambda)$ |
 
   - 検証: `t3_sup_not_inf`($\lambda=100$ で $\int f_\lambda=0.99\to\varepsilon_{\mathrm{global}}$。下限ではなく上限)
-- **E4-2 Remark の数値.** 「$\lambda=3$ で33%未実現」は漸近値。厳密値は $\tfrac13-\tfrac{e^{-3}}{1-e^{-3}}=\mathbf{0.2809}$(28.1%)。Part V・Part VII の両方。
-  - 検証: `t3_gap_exact_lambda3`
+- **E4-2 Remark の数値.** 「$\lambda=3$ で33%未実現」は漸近値。定理3の正規化した $f_\lambda$ では厳密値 $\tfrac13-\tfrac{e^{-3}}{1-e^{-3}}=\mathbf{0.2809}$(28.1%)。仕様・実装が使う**正規化しない形** $\varepsilon_{\max}(B)=\varepsilon_{\mathrm{floor}}+\Delta(1-e^{-\kappa B})$ では $(1-e^{-3})/3=\mathbf{0.3167}$(31.7%)で、「33%」は実装の形にはほぼ合っている。Part V・Part VII の両方。
+  - 検証: `t3_gap_exact_lambda3`、`t3_gap_unnormalized_lambda3`
 - **E4-3 "canonical" の撤回.** 上限を達成する族は指数族に限らない。例: $g_k(x)=\varepsilon_{\mathrm{floor}}+\Delta(1-(1-x)^k)$ は $\mathcal F$ に属し、$\int g_k=\varepsilon_{\mathrm{floor}}+\Delta\big(1-\tfrac1{k+1}\big)$ で、同じく $O(1/k)$ で上限に近づく。一般に $(0,1]$ 上で各点 $\varepsilon_{\mathrm{global}}$ に収束する族は、優収束定理により上限に近づく。指数族はその**一例**にすぎない。
   - 検証: `t3_poly_family`
-- **E4-4 未解決(修正せず記録のみ).** $\Sigma$ の最大化は、$B>0$ の全域で許容リスクを $\varepsilon_{\mathrm{global}}$ に近づける(最も緩い方向)。安全性は $B=0$ の $\varepsilon_{\mathrm{floor}}$ にしか現れない。$\Sigma$ を「感度」と呼ぶ動機づけは、著者確認事項。
-- **E4-5 Algorithm 1 の式.** `eps_t` に正規化 $1/(1-e^{-\lambda})$ が無く、$B_t\in[0,1]$ の正規化も未定義。現行式では $\varepsilon_t(B{=}1)=\varepsilon_{\mathrm{floor}}+\Delta(1-e^{-\lambda})$(λ=3 で $0.950\Delta$)。定理3の $f_\lambda$ と一致させるか、差を注記するかは著者判断。
+- **E4-4 $\Sigma$ は平均許容量であり、安全の基準ではない(決定済み).** 部分積分より $\Sigma(f)=-\varepsilon_{\mathrm{floor}}+\int_0^1 f$ で、「平均的な許容リスク」そのもの。最大化は最も緩い曲線を選ぶ。安全性は $B=0$ の $\varepsilon_{\mathrm{floor}}$ にしか現れない。したがって定理3は $\kappa$ の最適性を正当化できない。**決定:** 定理3を最適性の主張から**特性づけ**に格下げする。
+  > **命題3′(特性づけ).** $f_\kappa(B)=\varepsilon_{\mathrm{floor}}+\Delta(1-e^{-\kappa B})$(正規化版も同様)について、平均許容リスク $\int_0^1 f_\kappa$ は $\kappa$ について狭義単調増加。$\kappa\to\infty$ で $\varepsilon_{\mathrm{global}}$ に近づき、取りこぼしは $\Delta(1-e^{-\kappa})/\kappa=O(\Delta/\kappa)$(正規化版は $\Delta(\tfrac1\kappa-\tfrac{e^{-\kappa}}{1-e^{-\kappa}})$)。$\kappa\to0$ で $\varepsilon_{\mathrm{floor}}$。
+
+  $\kappa$ は利用者が選ぶリスク選好のパラメータ(Vision は利用者のもので NRMO のものではない)。$\kappa=3$ は慣用値であって最適値ではない。Part VII Discussion の「$\lambda$ は大きいほど常に良い」は撤回し、「大きいほど緩い」と読む。
+  - 検証: `t3_mean_allowance_monotone_in_kappa`
+- **E4-5 Algorithm 1 と R1-FIX 条件(決定済み).** `eps_t` の式に正規化 $1/(1-e^{-\lambda})$ が無い。現行式では $\varepsilon_t(B{=}1)=\varepsilon_{\mathrm{floor}}+\Delta(1-e^{-\lambda})$(λ=3 で $0.950\Delta$)で、R1-FIX 条件3(`chapters/ch34_r1fix_patch.tex`「$\varepsilon_{\max}(1)=\varepsilon_{\mathrm{global}}$」)および定理3のクラス $\mathcal F$($f(1)=\varepsilon_{\mathrm{global}}$)の等号と食い違う。**決定:** **式は変えず、条件を直す。** 正規化すると κ=3 で許容リスクが最大 $0.05\Delta$ 上がる(安全側の閾値が緩む)ので、正誤表ではやらない。条件3は $\varepsilon_{\max}(1)\le\varepsilon_{\mathrm{global}}$(上限であり、$\kappa\to\infty$ で近づく)、$\mathcal F$ は $f(1)\le\varepsilon_{\mathrm{global}}$ と読む。上限 $\varepsilon_{\mathrm{global}}$ と $O(1/\kappa)$ の速さは変わらない。更新手順は既に $\varepsilon_t=\min(\varepsilon_{\max}(B_t),\varepsilon_{\mathrm{global}})$ で、上限の読みと整合する。DecisionCompass の実装が同じ式かは、このリポジトリからは確認できない。
+  - 検証: `t3_gap_unnormalized_lambda3`
 
 ### E5 定理4 CVaR(Issue #32)
 
@@ -123,7 +128,9 @@
   2. 各決定時の条件付きハザード $h_t$ が $\ge h>0$ で下から押さえられると $P(\tau_F<\infty)=1$。逆に $h_t\le\varepsilon_t$ かつ $\sum_t\varepsilon_t<\infty$ なら $P(\tau_F<\infty)\le\sum_t\varepsilon_t$(和集合上界)で、生存確率は $\ge\prod_t(1-\varepsilon_t)>0$。
   3. したがって Algorithm 1 で $\varepsilon_t\ge\varepsilon_{\mathrm{floor}}>0$ を毎期許すと、長期の破滅確率は1に近づきうる。これは Introduction(L68–71)が引く Peters (2019) の主張と同じ構造で、**本文内で自己矛盾の形になっている**。
 - **検証:** `e6_positive_hazard_ruin`、`e6_summable_budget`
-- **選択肢(著者判断。ここでは列挙のみ):** (a) $\varepsilon_{\mathrm{floor}}=0$ とし、$B_t\to0$ で許容を閉じる。(b) 累積リスク予算 $\sum_t\varepsilon_t\le\varepsilon_{\mathrm{total}}$ を導入する。(c) 保証を「$T$ 期ごと」と明記し、長期 $q=1$ の可能性を限界として書く。
+- **決定(2段階):** (a) $\varepsilon_{\mathrm{floor}}=0$ は**不採用**($\varepsilon_{\mathrm{floor}}>0$ は意図された設計。R1-FIX 条件2と「True Ruin as Hard Constraint」不変条件)。なお $\varepsilon_t$ は許容の上限であって実際に負うリスクではなく、実ハザードが十分小さければ問題は起きない。
+  1. **今(選択肢(c)):** Algorithm 1 の保証は期間 $T$ ごとのもので、長期の破滅確率は抑えていない(実ハザードが下から押さえられる場合は 1 に近づきうる)と限界を明記する。
+  2. **v7.4 への提案(選択肢(b))。未採用:** 生涯の破滅予算の台帳。実行した行動のリスク上界(命題4′ の CVaR 上界)を累積台帳 $L_t$ に記録し、$\varepsilon_t=\min(\varepsilon_{\max}(B_t),\varepsilon_{\mathrm{total}}-L_{t-1})$ とする。予算を使い切ったら hold 方針と SAFE_EXIT だけを許す(存在は修正後の補題1で保証)。見積りが妥当な上界なら、生涯の破滅確率は和集合上界で $\varepsilon_{\mathrm{total}}$ 以下。予算切れ後は許容が $\varepsilon_{\mathrm{floor}}$ を下回る(「麻痺の回避」と「生涯の安全」の優先順位の問題)。価値判断なので Human Sovereign の決定事項で、Canon の改訂を伴う。
 
 ### E7 文言の過大表現(Issue #34)
 
@@ -141,15 +148,19 @@
 
 1. **反映先**: v7.3 の本文には**入れない**。正誤表の章は独立した TeX として用意し、次の版が `\input` で取り込む。
    - 章本体: `NRMOIntegrated/errata/ch_part7_math_erratum.tex`(英語。amsmath のみ使用)
-   - 単独ビルド: `NRMOIntegrated/errata/PART7_MATH_ERRATUM.tex` → `PART7_MATH_ERRATUM.pdf`(6ページ)
+   - 単独ビルド: `NRMOIntegrated/errata/PART7_MATH_ERRATUM.tex` → `PART7_MATH_ERRATUM.pdf`
    - `NRMO_Integrated_System_v7_3.tex` と `NRMO_Complete_v5_5.tex` からは `\input` していない。
-2. **CI**: `build-nrmo-pdf.yml` の「`.tex` を変えたら過去版PDFも更新」規則に従い、`NRMO_Complete_v5_5.pdf` と `NRMO_Integrated_System_v7_2.pdf` を現行ソースから再生成した(同一内容、515ページ)。
-   - 注意: 前回生成(2026-09-15、511ページ)より後に入ったソース変更(v7.3 公式版化の注記、各章の修正)も今回のPDFに初めて反映された。今回の正誤表が原因ではない。
+2. **CI**: `build-nrmo-pdf.yml` の「`.tex` を変えたら過去版PDFも更新」規則に従い、`NRMO_Complete_v5_5.pdf` と `NRMO_Integrated_System_v7_2.pdf` を現行ソースから再生成する(同一内容)。
+   - 注意: 前回生成(2026-09-15)より後に入ったソース変更(v7.3 公式版化の注記、各章の修正)も、再生成のたびに PDF に反映される。正誤表が原因ではない。
+3. **E4-5**: 式は変えず、条件を「$\le$」に直す。
+4. **E4-4**: 定理3を最適性から特性づけに格下げ。$\kappa$ は利用者が選ぶリスク選好。
+5. **E6**: 今は限界を明記(選択肢(c))。生涯破滅予算の台帳は v7.4 への提案(未採用)。
+6. **版番号**: 正誤表と上記の文言・格下げ(挙動を変えない)は **v7.3.1**。台帳(挙動が変わる。Canon 改訂を伴う)は **v7.4**。構成案は `docs/PART7_ERRATUM_V7_3_1_PLAN.md`。
 
-## 未解決(著者判断が必要)
+## 未解決
 
-- **E4-4**(Σ の動機づけ)、**E4-5**(Algorithm 1 の正規化)、**E6**(累積リスクの方式)。
-- **次の版**の番号と、`errata/ch_part7_math_erratum.tex` を取り込む時期。
+- v7.4 の台帳の採否と $\varepsilon_{\mathrm{total}}$ の値(Human Sovereign)。
+- DecisionCompass の実装が、正規化しない $\varepsilon_{\max}$ を使っているかの確認。
 
 ## 検証の限界
 
