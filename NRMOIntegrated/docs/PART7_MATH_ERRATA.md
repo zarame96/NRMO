@@ -11,7 +11,7 @@
   - **Part V**: `NRMOIntegrated/chapters/ch33_theoretical_foundation_v4.tex`(monograph 版 "v4 corrected")
 - 両章は `NRMO_Complete_v5_5.tex`(歴史的ビルド)と `NRMO_Integrated_System_v7_3.tex`(現行の publication of record)の両方に含まれる。
 - `NORMATIVE_CANON.md` §1 に従い、歴史的資料は破壊せず保存し、権威関係を明示する。この正誤表は本文を上書きしない。本文と食い違う箇所は、この正誤表の側を**監査上の訂正**として読む。
-- **方針:** 案B(本文は保存し、正誤表として追記)。反映先の版と CI の扱いは未決(末尾「未解決」)。
+- **方針:** 案B(本文は保存し、正誤表として追記)。反映先と CI の扱いは決定済み(「決定済み」節)。
 - 以下の「検証」欄は `tools/check_part7_math.py` のチェック名。
 
 ---
@@ -137,11 +137,19 @@
 
 ---
 
+## 決定済み(2026-12-03、ユーザー)
+
+1. **反映先**: v7.3 の本文には**入れない**。正誤表の章は独立した TeX として用意し、次の版が `\input` で取り込む。
+   - 章本体: `NRMOIntegrated/errata/ch_part7_math_erratum.tex`(英語。amsmath のみ使用)
+   - 単独ビルド: `NRMOIntegrated/errata/PART7_MATH_ERRATUM.tex` → `PART7_MATH_ERRATUM.pdf`(6ページ)
+   - `NRMO_Integrated_System_v7_3.tex` と `NRMO_Complete_v5_5.tex` からは `\input` していない。
+2. **CI**: `build-nrmo-pdf.yml` の「`.tex` を変えたら過去版PDFも更新」規則に従い、`NRMO_Complete_v5_5.pdf` と `NRMO_Integrated_System_v7_2.pdf` を現行ソースから再生成した(同一内容、515ページ)。
+   - 注意: 前回生成(2026-09-15、511ページ)より後に入ったソース変更(v7.3 公式版化の注記、各章の修正)も今回のPDFに初めて反映された。今回の正誤表が原因ではない。
+
 ## 未解決(著者判断が必要)
 
-1. **反映先の版**: v7.3 本文(publication of record の変更)か、次版か。
-2. **CI の扱い**: 新規 `.tex` の追加でも `build-nrmo-pdf.yml` が v5.5/v7.2 の PDF 更新を要求する。(a) 歴史的 PDF を再生成してコミットする、(b) 判定条件を修正する、のどちらか。
-3. **E4-4**(Σ の動機づけ)、**E4-5**(Algorithm の式の正規化)、**E6**(累積リスクの方式)。
+- **E4-4**(Σ の動機づけ)、**E4-5**(Algorithm 1 の正規化)、**E6**(累積リスクの方式)。
+- **次の版**の番号と、`errata/ch_part7_math_erratum.tex` を取り込む時期。
 
 ## 検証の限界
 

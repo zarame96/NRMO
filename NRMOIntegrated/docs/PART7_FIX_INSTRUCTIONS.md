@@ -183,13 +183,13 @@
 
 ---
 
-## 6. Phase 2(判断待ち。今回は実行しない)
+## 6. Phase 2(決定済みの事項と、残りの判断待ち)
 
 Human Sovereign が #34 で決める事項:
 
 1. **反映方式**: 案A(本文修正)/ 案B(本文保存 + erratum 章の追加)。推奨は **案B**。→ **2026-12-03 ユーザーが案Bを選択済み**(Phase 1 の成果物は案B の土台)。Part VII は "verbatim" 転載と明記されており、本文修正はその表示と矛盾する。
-2. **反映先**: v7.3 の本文(publication of record の変更)か、次版(v7.4 等)か。
-3. **CI の扱い**: 新規 .tex の追加でも `build-nrmo-pdf.yml` が v5.5/v7.2 の PDF 更新を要求する。(a) 歴史的 PDF を再生成してコミットする、(b) 判定条件を「v5.5 ビルドに含まれる .tex の変更」に限定するようワークフローを修正する、のどちらか。
+2. **反映先**: v7.3 の本文(publication of record の変更)か、次版(v7.4 等)か。→ **2026-12-03 決定: v7.3 には入れない(次版へ)**。独立 TeX を `errata/` に作成済み。
+3. **CI の扱い**(→ **2026-12-03 決定: 過去版PDFを更新する。実施済み**): 新規 .tex の追加でも `build-nrmo-pdf.yml` が v5.5/v7.2 の PDF 更新を要求する。(a) 歴史的 PDF を再生成してコミットする、(b) 判定条件を「v5.5 ビルドに含まれる .tex の変更」に限定するようワークフローを修正する、のどちらか。
 4. E4-4(Σ の動機)、E4-5(Algorithm の式)、E6(累積リスクの方式)の著者判断。
 
-案B 採用時の実装の骨子: `chapters/ch_part7_erratum_v73_audit.tex` を新設し、`NRMO_Integrated_System_v7_3.tex` の `\input{parts/part7_mathematical.tex}` の直後(L240 の次)にだけ `\input` する。`NRMO_Complete_v5_5.tex` には入れない。内容は D1 の TeX 版。決定記録 `docs/PART7_ERRATUM_DECISION.md` を併せて作る。
+案B の実装(2026-12-03 決定を反映済み): v7.3 には取り込まない。`errata/ch_part7_math_erratum.tex`(章本体)と `errata/PART7_MATH_ERRATUM.tex`(単独ビルド)を作成し、`NRMO_Complete_v5_5.pdf` と `NRMO_Integrated_System_v7_2.pdf` を再生成した(CI の対応PDF更新規則)。次版は `\input{errata/ch_part7_math_erratum.tex}` で取り込める。残りの判断待ちは 4(E4-4、E4-5、E6)と次版の番号。
