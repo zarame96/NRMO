@@ -178,6 +178,7 @@
 4. D1 を作成。各 E 項目に D2 のチェック名を対応付ける。
 5. スコープ確認: `git diff --name-only` が `NRMOIntegrated/docs/PART7_MATH_ERRATA.md` と `NRMOIntegrated/tools/check_part7_math.py`(とこの指示書)だけであること。`.tex`・`.pdf`・workflow が含まれていたら中止。
 6. `python3 NRMOIntegrated/validate_nrmo_integrated_v72.py --check-provenance` が通ることを確認(CI と同じ)。
+   **注意:** このスクリプトは実行のたびに `NRMOIntegrated/validation_results.json` を上書きし、既存の記録(約100行)を消す。実行後は必ず `git checkout -- NRMOIntegrated/validation_results.json` で戻し、**このファイルをコミットしない**。
 7. コミット → push → PR #27 の本文に Phase 1 の要約と `Refs #28 … #34` を追記(または新規 PR。ブランチ規則に従う)。
 
 ---
