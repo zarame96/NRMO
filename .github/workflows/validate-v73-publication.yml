@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - NRMOIntegrated/NRMO_Integrated_System_v7_3.tex
+      - NRMOIntegrated/NRMO_Integrated_System_v7_3_1.tex
+      - NRMOIntegrated/errata/**
       - NRMOIntegrated/frontmatter/**
       - NRMOIntegrated/parts/**
       - NRMOIntegrated/chapters/**
@@ -16,6 +18,8 @@ on:
   pull_request:
     paths:
       - NRMOIntegrated/NRMO_Integrated_System_v7_3.tex
+      - NRMOIntegrated/NRMO_Integrated_System_v7_3_1.tex
+      - NRMOIntegrated/errata/**
       - NRMOIntegrated/frontmatter/**
       - NRMOIntegrated/parts/**
       - NRMOIntegrated/chapters/**
@@ -91,6 +95,32 @@ jobs:
         working-directory: NRMOIntegrated
         run: python3 tools/check_pdf_page_bounds.py NRMO_Integrated_System_v7_3.pdf
 
+      - name: Part VII/V erratum numerical checks (v7.3.1)
+        working-directory: NRMOIntegrated
+        run: python3 tools/check_part7_math.py
+
+      - name: Build v7.3.1 publication PDF from source
+        working-directory: NRMOIntegrated
+        run: |
+          set -euo pipefail
+          pdflatex -interaction=nonstopmode NRMO_Integrated_System_v7_3_1.tex
+          makeindex NRMO_Integrated_System_v7_3_1.idx || true
+          pdflatex -interaction=nonstopmode NRMO_Integrated_System_v7_3_1.tex
+          pdflatex -interaction=nonstopmode NRMO_Integrated_System_v7_3_1.tex
+          test -s NRMO_Integrated_System_v7_3_1.pdf
+          if grep -q "^! " NRMO_Integrated_System_v7_3_1.log; then
+            grep "^! " NRMO_Integrated_System_v7_3_1.log
+            echo "Fatal LaTeX error(s) found in v7.3.1 build log." >&2
+            exit 1
+          fi
+          grep -q "Erratum for Part VII and Part V" NRMO_Integrated_System_v7_3_1.toc
+          pdfinfo NRMO_Integrated_System_v7_3_1.pdf | tee /tmp/nrmo-v731-pdfinfo.txt
+          sha256sum NRMO_Integrated_System_v7_3_1.pdf | tee /tmp/nrmo-v731-pdf-sha256.txt
+
+      - name: Page-boundary overflow guard (v7.3.1)
+        working-directory: NRMOIntegrated
+        run: python3 tools/check_pdf_page_bounds.py NRMO_Integrated_System_v7_3_1.pdf
+
       - name: Build summary
         if: always()
         run: |
@@ -107,4 +137,9 @@ jobs:
               cat /tmp/nrmo-v73-pdf-sha256.txt
               echo '```'
             fi
+            echo
+            echo "## NRMO v7.3.1 publication build validation"
+            for f in /tmp/nrmo-v731-pdfinfo.txt /tmp/nrmo-v731-pdf-sha256.txt; do
+              if [ -f "$f" ]; then echo '```text'; cat "$f"; echo '```'; fi
+            done
           } >> "$GITHUB_STEP_SUMMARY"

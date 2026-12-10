@@ -1,5 +1,7 @@
 # v7.3.1 構成案 — Part VII/V 正誤表の取り込み(計画。未実施)
 
+> **追記 (2026-12-10):** Human Sovereign の決定により実施した。記録は `docs/V7_3_1_PUBLICATION_DECISION.md`。§3 の 2 は「v7.3.1 が置き換える (v7.3 は保存)」、3 は「Part XVI は同一ファイルなので既存のガードがそのまま両方を対象にする」。以下の本文は計画時のまま保存する。
+
 **状態:** 計画のみ。**v7.3.1 のビルド・版指定は行っていない。**実施には Human Sovereign の「v7.3.1 を作る」決定が別途必要。
 **根拠:** `docs/PART7_MATH_ERRATA.md`(決定済み節)、Issue #28〜#34。
 **前例:** `docs/V7_3_PUBLICATION_OF_RECORD_DECISION.md`(版指定は決定記録 + frontmatter + README の組で行われた)。
