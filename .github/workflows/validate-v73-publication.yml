@@ -36,7 +36,11 @@ on:
 
 jobs:
   validate-v73:
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest moved to a release with TeX Live 2025, whose line breaking
+    # overflows two preserved v7.3 pages (162, 369) that are clean under TeX Live 2023
+    # (Ubuntu 24.04), the toolchain the committed PDFs and the last green run used.
+    # The guard itself is unchanged.
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout NRMO
         uses: actions/checkout@v4
