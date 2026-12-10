@@ -60,6 +60,8 @@
 
 ## 5. v7.4 への提案(別建て。採否は未決)
 
+> **追記 (2026-12-10):** 台帳案は所有者との検討で見直した (使い切ると動けなくなる、見直しで予算が増え続ける等)。現在の案は `docs/V7_4_LIFETIME_BUDGET_PROPOSAL.md` (分野ごとの生涯予算 + 年・月の配分)。以下は当時のまま保存する。
+
 - **生涯破滅予算の台帳:** 実行した行動のリスク上界(命題4′ の CVaR 上界)を累積台帳 $L_t$ に記録し、$\varepsilon_t=\min(\varepsilon_{\max}(B_t),\varepsilon_{\mathrm{total}}-L_{t-1})$ とする。予算切れ後は hold 方針と SAFE_EXIT のみ。
 - **要判断:** $\varepsilon_{\mathrm{total}}$ の値、予算切れ後に許容が $\varepsilon_{\mathrm{floor}}$ を下回ることの是非(「麻痺の回避」と「生涯の安全」の優先順位)。
 - **必要な作業:** Canon の改訂、Part の新設または拡張、実装仕様(DecisionCompass)の変更提案、台帳の数値検証。
