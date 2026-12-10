@@ -1,0 +1,487 @@
+% errata/ch_part7_math_erratum.tex
+% Chapter body only (needs amsmath, amssymb). \input by NRMO_Integrated_System_v7_3_1.tex (v7.3.1, 2026-12-10)
+% directly after Part VII. NOT \input by NRMO_Integrated_System_v7_3.tex
+% or NRMO_Complete_v5_5.tex by decision: the erratum is reserved for the next version.
+% Markdown source of record: docs/PART7_MATH_ERRATA.md  (numerical checks: tools/check_part7_math.py)
+
+\chapter{Erratum for Part VII and Part V: Mathematical Audit of v7.3}
+\label{ch:part7-math-erratum}
+
+\paragraph{Status.}\begingroup\sloppy
+Non-normative audit record. The audited text is preserved unchanged.
+It concerns two chapters that contain the same results:
+Part~VII (\texttt{chapters/ch\_\allowbreak{}part7\_\allowbreak{}mathematical\_\allowbreak{}formalisation.tex}, an
+arXiv-format paper marked ``reproduced verbatim'') and Part~V
+(\texttt{chapters/ch33\_\allowbreak{}theoretical\_\allowbreak{}foundation\_\allowbreak{}v4.tex}, the monograph version).
+Following the Normative Canon, preserved material is not overwritten; where the
+preserved text and this erratum disagree, the erratum is the audit correction.
+Tracking issues: \#28--\#34 and a separate issue for the experiments (E8). Every numerical claim
+below is checked by \texttt{tools/check\_\allowbreak{}part7\_\allowbreak{}math.py}. Line numbers refer to
+the v7.3 sources.
+Provenance: first version 2026-12-03; second independent review 2026-12-09 (corrections in E1, E2,
+E3, E4-4; new items E8, E9); no formal verification, no literature cross-check, experiments not
+re-run.\par\endgroup
+
+\paragraph{Summary.}
+No theorem is false as a conclusion, but several proofs, numerical values and
+statements are wrong or overstated.
+\begin{center}
+\small
+\begin{tabular}{@{}p{0.07\linewidth}p{0.28\linewidth}p{0.30\linewidth}p{0.27\linewidth}@{}}
+\hline
+Item & Result & Conclusion & Proof / statement\\
+\hline
+E1 & Theorem 1 (Ruin Dilution) & correct & error, repairable\\
+E2 & Lemma 1 (Feasibility) & restatement of an assumption & error\\
+E3 & Theorem 2 (CMDP separation) & construction correct, claim overstated & errors\\
+E4 & Theorem 3 (exponential threshold) & content correct & statement contradicts proof\\
+E5 & Theorem 4 (CVaR) & (i) trivial, (ii) unsupported & errors\\
+E6 & Horizon mismatch & --- & self-contradiction\\
+E7 & Wording & --- & overstated rigour\\
+E8 & Experiments (D1--D3) & directional only & wrong figure, confound\\
+E9 & Other items & --- & errors, overstatement\\
+\hline
+\end{tabular}
+\end{center}
+
+% ---------------------------------------------------------------------
+\section{E1. Theorem 1 (Ruin Dilution)}
+Part~VII L177--247 (proof L205--227); Part~V L140--181.
+
+\paragraph{Errors.}
+\begin{enumerate}
+\item ``$\mathbb{E}[\tau_F\mid\tau_F<\infty]$ is finite (bounded hitting time for
+irreducible finite chains)'' is wrong: a chain with an absorbing state is not
+irreducible, and under a history-dependent policy the conditional expectation can
+be infinite.
+\item In (40.6) the events $\{\tau_F<\infty\}$ and $\{\tau_F\le T\}$ are conflated.
+\item Conditioning on $\{\tau_F<\infty\}$ is conditioning on a null event when
+$q=0$, which is exactly the difficulty the ``Design choice'' paragraph says it avoids.
+\end{enumerate}
+
+\paragraph{Corrected statement.}
+\begin{quote}
+Let $\pi$ be any (history-dependent, randomised) policy with
+$q=P_\pi(\tau_F<\infty)\in[0,1]$ and $r\le R_{\max}$. Then
+$U(\pi)\le(1-q)R_{\max}$. In particular $q=1$ implies $U(\pi)\le0$.
+Finiteness of $S$ is not needed.
+\end{quote}
+
+\paragraph{Corrected proof.}
+Since $r_t=0$ for $t\ge\tau_F$, $\sum_{t<T}r_t\le R_{\max}\min(\tau_F,T)$, and on
+$\{\tau_F=\infty\}$ the sum is at most $R_{\max}T$. Hence
+\[
+\mathbb{E}_\pi\Big[\tfrac1T\sum_{t<T}r_t\Big]\le
+R_{\max}\,\mathbb{E}\Big[\tfrac{\min(\tau_F,T)}{T}\,\mathbf 1_{\{\tau_F<\infty\}}\Big]+(1-q)R_{\max}.
+\]
+The integrand is bounded by $1$ and tends to $0$ pointwise on $\{\tau_F<\infty\}$, so by
+dominated convergence the first term tends to $0$. Thus
+$\liminf\le\limsup\le(1-q)R_{\max}$. \hfill$\square$
+
+Part~(ii) is an immediate corollary of~(i). In the two-state MDP $M^*$ of Theorem~2 every
+stationary policy with $\theta>0$ has $q=1$, hence $U=0$ (used in E3 and E6).
+
+\paragraph{Stronger: $U=0$ for every policy on $M^*$.}
+Reward is paid only on risky actions, and each risky action taken while alive adds $(1-p)$ to the
+ruin probability, which is at most $1$; so the expected number of risky actions is at most
+$1/(1-p)$ and the total expected reward is at most $c_B=R/(1-p)$ (E3-2), for every
+history-dependent policy. A bounded total gives a time average tending to $0$, so $U(\pi)=0$ for
+every $\pi$. Hence the claim ``CMDP achieves $U>0$'' in the Discussion, ``T1 scope'' (Part~VII
+L752--754; Part~V L494--496), is false.
+
+% ---------------------------------------------------------------------
+\section{E2. Lemma 1 (Feasibility of $\Pi_{\mathrm{safe}}$)}
+Part~VII L271--293; Part~V L192--213.
+
+\paragraph{Errors.}
+\begin{enumerate}
+\item The sufficient condition ``$\pi^{\mathrm{hold}}(s)=a^*$ keeps every trajectory at
+$s^*$'' holds only if the initial state is $s^*$.
+\item \emph{Counterexample.} $S=\{s_0,s^*,s_F\}$, initial state $s_0$, every action at
+$s_0$ moves to $s_F$ with probability $1/2$. Even though $s^*$ has a self-loop,
+$\Pi_{\mathrm{safe}}(T,0)=\emptyset$ for $T\ge1$. For $\varepsilon=0$ this refutes the sufficient
+condition; for every $\varepsilon<1/2$ it refutes the \emph{conclusion} of the lemma as well, since
+$\Pi_{\mathrm{safe}}(T,\varepsilon)=\emptyset$ for $T\ge1$ although the sufficient condition holds.
+\item Assumption (A2) is essentially equivalent to the conclusion, and (A3)
+$\varepsilon>0$ is unnecessary ($\varepsilon\ge0$ suffices).
+\end{enumerate}
+
+\paragraph{Corrected lemma (control-invariant set).}
+\begin{quote}
+Let $\mu_0$ be the initial distribution. Suppose $K\subseteq S\setminus S_F$ satisfies
+(a) $\mathrm{supp}\,\mu_0\subseteq K$ and (b) for every $s\in K$ there is an action $a(s)$
+with $P(K\mid s,a(s))=1$. Then the stationary policy
+$\pi^{\mathrm{hold}}(s)=a(s)$ has $P(\tau_F<\infty)=0$, so
+$\pi^{\mathrm{hold}}\in\Pi_{\mathrm{safe}}(T,\varepsilon)$ for all $T$ and all
+$\varepsilon\ge0$.
+\end{quote}
+\emph{Proof.} By (a), $s_0\in K$ a.s.; by (b) and induction $s_t\in K$ a.s.\ for all $t$.
+Since $K\cap S_F=\emptyset$, $\tau_F=\infty$ a.s. \hfill$\square$
+
+The original condition is the special case $K=\{s^*\}$, $\mu_0=\delta_{s^*}$. Separately,
+the reference ``Remark~3 of Lemma~1'' (Part~VII L627) does not exist.
+
+% ---------------------------------------------------------------------
+\section{E3. Theorem 2 (CMDP separation)}
+Part~VII L311--437 and the Discussion L757--764; Part~V L225--280.
+Notation: $p=0.7$, $R=5$, $T=10$, $b=0.20$, $\Omega(\theta,T)=1-(1-\theta(1-p))^T$;
+$c$ is $c_B=R/(1-p)\approx16.667$ (primary reading) or $c_A=pR/(1-p)\approx11.667$ (alternative
+reading), see E3-2.
+
+\paragraph{E3-1 Numerical error.}
+$\theta^*=(1-0.8^{0.1})/0.3=0.073557$ ($\approx0.0736$). Since $0.8^{0.1}=0.977933$,
+the printed $0.9777$ is a rounding error. Substituting the printed $0.0744$ gives
+$\Omega=0.2021\ne0.200$; with $\theta^*=0.073557$ one gets $\Omega(\theta^*,10)=0.200000$.
+
+\paragraph{E3-2 Reward reading; expected return, eq.\ (40.11), is wrong.}
+The paper defines $r:S\times A\to\mathbb R$ (Part~VII L118--119), so the literal reading is that
+$R$ is paid whenever the risky action is taken at $s_0$, regardless of the transition. This is the
+\emph{primary} reading~(B). The reading used in the first version of this erratum, ``reward only if
+risky and the agent survives'', is kept as the \emph{alternative} reading~(A).
+\begin{center}
+\small
+\begin{tabular}{@{}lcc@{}}
+\hline
+ & (B) primary & (A) alternative\\
+\hline
+$c$ & $R/(1-p)=16.667$ & $pR/(1-p)=11.667$\\
+exact expected return, $\theta=1$, $T=10$ & $16.196$ & $11.337$\\
+CMDP expected return at the budget, $cb$ & $3.333$ & $2.333$\\
+KKT multiplier $\lambda^*$ & $16.667$ & $11.667$\\
+\hline
+\end{tabular}
+\end{center}
+In both readings the identity below holds for \emph{every} policy, including non-stationary and
+history-dependent ones. Let $m_t=\mathbb{E}[\theta_t\mathbf 1_{\{\text{alive}\}}]$ be the mass that
+takes the risky action at time $t$. The ruin probability grows by $m_t(1-p)$ and the expected reward
+by $m_tR$ (B) or $m_tpR$ (A), so
+\[
+\mathbb{E}[\mathrm{return}_T]=c\,\Omega_T(\pi),\qquad c_B=\frac{R}{1-p},\quad c_A=\frac{pR}{1-p}.
+\]
+The printed formula (40.11) gives $35$ at $\theta=1,T=10$ and is wrong under both readings. The
+proportionality and the structural conclusions (E3-3, the degeneracy in E3-4, E3-8) do not depend
+on the reading.
+
+\paragraph{E3-3 ``By convexity'' is wrong.}
+$\Omega$ is \emph{concave} in $\theta$. Uniqueness of $\theta^*$ follows from continuity
+and strict monotonicity of $\Omega$, and holds only among stationary policies; among all
+policies every policy with $\Omega=b$ is optimal.
+
+\paragraph{E3-4 KKT multiplier.}
+$\lambda^*=c$ is a constant ($16.667$ in reading~B, $11.667$ in reading~A). Because $\mathcal L=(c-\lambda)\Omega+\lambda b$, at
+$\lambda=c$ every policy maximises the Lagrangian (the relaxation is degenerate);
+for $\lambda>c$ the maximiser is $\theta=0$ and for $\lambda<c$ it is $\theta=1$.
+
+\paragraph{E3-5 The interpretation remark is wrong.}
+``$U(\pi^*)>0$'' is false for the infinite-horizon $U$ of Definition~40.3: on $M^*$,
+$U(\pi)=0$ for every policy (E1). The comparison must use the finite-horizon expected return:
+CMDP $=cb=3.333$ (reading~B) or $2.333$ (reading~A), versus NRMO $=0$.
+
+\paragraph{E3-6 The generality remark is wrong.}
+``$P=b$ for all $b\in(0,1)$'' fails for $b>\Omega(1,T)=0.97175$, where the constraint is
+inactive, $\theta^*=1$ and $P=\Omega(1,T)<b$ (at $b=\Omega(1,T)$ exactly, $\theta^*=1$ and still
+$P=b$). For all $b$, $P_{\pi^*}(\tau_F\le T)=\min(b,\Omega(1,T))$.
+
+\paragraph{E3-7 Discussion, ``T2 scope''.}
+The expression ``$\theta^*(1-p)^T\ll1$'' is not meaningful. The CMDP-optimal ruin
+probability equals $b$ by construction; for small hazards $b\approx T\theta^*(1-p)$.
+The practical gap vanishes when $b$ is negligible.
+
+\paragraph{E3-8 Corrected claim (most important).}
+\begin{quote}
+\textbf{Theorem 2$'$ (budget saturation and zero-ruin admissibility).}
+In $M^*$ with $b\in(0,\Omega(1,T))$, the CMDP-optimal policy has ruin probability exactly
+$b$ and expected return $cb$ ($3.333$ in reading~B, $2.333$ in reading~A). NRMO ($\varepsilon=0$) selects $\theta=0$ with ruin probability
+$0$ and expected return $0$. With $b=0$ the CMDP solution coincides with NRMO.
+\end{quote}
+The general claim that NRMO ``strictly separates from Lagrangian CMDPs'' does not hold:
+the difference comes from the choice of the budget $b$, not from the method.
+
+% ---------------------------------------------------------------------
+\section{E4. Theorem 3 (exponential threshold family)}
+Part~VII L456--484 (statement), L547--558 (remark), L637--638 (algorithm);
+Part~V L353--360 (remark), L419--420 (algorithm).
+
+\paragraph{E4-1 The statement contradicts its own proof.}
+The Part~VII statement is the superseded v3 statement that Part~V already corrected.
+\begin{center}
+\small
+\begin{tabular}{@{}p{0.06\linewidth}p{0.40\linewidth}p{0.45\linewidth}@{}}
+\hline
+ & Part~VII (wrong) & Correct (Part~V v4)\\
+\hline
+(i) & $\Sigma(f)=(\varepsilon_{\mathrm{global}}-\varepsilon_{\mathrm{floor}})-\int f+C$
+ & $\Sigma(f)=-\varepsilon_{\mathrm{floor}}+\int_0^1 f$\\
+(ii) & infimum of $\int f$ is $\varepsilon_{\mathrm{floor}}$
+ & $\sup_{f\in\mathcal F}\int f=\varepsilon_{\mathrm{global}}$, not attained\\
+(iii) & $\int f_\lambda-\varepsilon_{\mathrm{floor}}=O(1/\lambda)$
+ & $\varepsilon_{\mathrm{global}}-\int f_\lambda=\Delta\big(\tfrac1\lambda-\tfrac{e^{-\lambda}}{1-e^{-\lambda}}\big)=O(\Delta/\lambda)$\\
+\hline
+\end{tabular}
+\end{center}
+Numerically, $\int f_{100}=0.99\to\varepsilon_{\mathrm{global}}$ (with $\Delta=1$,
+$\varepsilon_{\mathrm{floor}}=0$): a supremum, not an infimum.
+
+\paragraph{E4-2 The ``33\%'' figure.}
+For $\lambda=3$ the shortfall is the asymptotic $\Delta/3$. For the normalised $f_\lambda$ of
+the theorem the exact value is $\tfrac13-\tfrac{e^{-3}}{1-e^{-3}}=0.2809$ (28.1\%). For the
+unnormalised form used in the specification and implementation
+($\varepsilon_{\max}(B)=\varepsilon_{\mathrm{floor}}+\Delta(1-e^{-\kappa B})$) it is
+$(1-e^{-3})/3=0.3167$ (31.7\%), so ``33\%'' is close to the implemented form. Applies to both Parts.
+
+\paragraph{E4-3 ``Canonical'' is not justified.}
+The exponential family is not the only family reaching the supremum. For example
+$g_k(x)=\varepsilon_{\mathrm{floor}}+\Delta(1-(1-x)^k)$ lies in $\mathcal F$ with
+$\int g_k=\varepsilon_{\mathrm{floor}}+\Delta\big(1-\tfrac1{k+1}\big)$, also converging at
+rate $O(1/k)$. Any family converging pointwise to $\varepsilon_{\mathrm{global}}$ on $(0,1]$
+approaches the supremum by dominated convergence. The exponential family is one example.
+
+\paragraph{E4-4 $\Sigma$ is a mean allowance, not a safety criterion (decided).}
+By integration by parts $\Sigma(f)=-\varepsilon_{\mathrm{floor}}+\int_0^1 f$, i.e.\ the
+\emph{mean permitted risk}. Maximising it selects the most permissive curve; safety enters only
+at $B=0$ through $\varepsilon_{\mathrm{floor}}$. The theorem therefore cannot justify
+$\kappa$ as an optimum. \textbf{Decision:} Theorem~3 is downgraded from an optimality statement
+to a characterisation:
+\begin{quote}
+\textbf{Proposition 3$'$ (characterisation).} Let
+$f_\kappa(B)=\varepsilon_{\mathrm{floor}}+\Delta(1-e^{-\kappa B})$ (unnormalised) and
+$\tilde f_\kappa(B)=\varepsilon_{\mathrm{floor}}+\Delta\,\frac{1-e^{-\kappa B}}{1-e^{-\kappa}}$
+(normalised). For both, the mean permitted risk $\int_0^1 f$ is strictly increasing in $\kappa$
+and tends to $\varepsilon_{\mathrm{global}}$ as $\kappa\to\infty$, with shortfall
+$\Delta(1-e^{-\kappa})/\kappa=O(\Delta/\kappa)$ (unnormalised) and
+$\Delta\big(\tfrac1\kappa-\tfrac{e^{-\kappa}}{1-e^{-\kappa}}\big)$ (normalised). As $\kappa\to0$
+the limits differ: $\int_0^1 f_\kappa\to\varepsilon_{\mathrm{floor}}$, whereas $\tilde f_\kappa$
+tends to the linear function $\varepsilon_{\mathrm{floor}}+\Delta B$ and
+$\int_0^1\tilde f_\kappa\to\varepsilon_{\mathrm{floor}}+\Delta/2$.
+\end{quote}
+$\kappa$ is a risk-appetite parameter chosen by the user (Vision belongs to the user, not to
+NRMO); $\kappa=3$ is a conventional choice, not an optimum. The sentence ``larger $\lambda$ is
+always better from the variational perspective'' (Part~VII Discussion, ``T3 scope'') is
+withdrawn: larger $\kappa$ is more permissive, not better. (Second review: the first version
+stated the limit $\varepsilon_{\mathrm{floor}}$ as $\kappa\to0$ for both forms; it holds only for
+the unnormalised one.)
+
+\paragraph{E4-5 Algorithm~1 and the R1-FIX conditions (decided).}
+The formula for $\varepsilon_t$ lacks the normalisation $1/(1-e^{-\lambda})$. As written,
+$\varepsilon_t(B{=}1)=\varepsilon_{\mathrm{floor}}+\Delta(1-e^{-\lambda})$, i.e.\
+$0.950\Delta$ above the floor for $\lambda=3$, whereas the R1-FIX condition ``ceiling at full
+buffer: $\varepsilon_{\max}(1)=\varepsilon_{\mathrm{global}}$'' (\texttt{chapters/ch34\_r1fix\_patch.tex},
+conditions 3) and the class $\mathcal F$ of Theorem~3 ($f(1)=\varepsilon_{\mathrm{global}}$) require
+equality. \textbf{Decision:} keep the formula unchanged and correct the conditions. Normalising
+would raise the allowed risk by up to $0.05\Delta$ at $\kappa=3$, i.e.\ loosen a safety
+threshold, which an erratum must not do. Read condition~3 as
+$\varepsilon_{\max}(1)\le\varepsilon_{\mathrm{global}}$ (an upper bound, approached as
+$\kappa\to\infty$), and $\mathcal F$ with $f(1)\le\varepsilon_{\mathrm{global}}$; the supremum
+$\varepsilon_{\mathrm{global}}$ and the $O(1/\kappa)$ rate are unchanged. The update protocol
+already uses $\varepsilon_t=\min(\varepsilon_{\max}(B_t),\varepsilon_{\mathrm{global}})$, consistent
+with a ceiling. Whether the DecisionCompass implementation uses the same form is not verifiable
+from this repository.
+
+% ---------------------------------------------------------------------
+\section{E5. Theorem 4 (CVaR)}
+Part~VII L563--618; Part~V L364--402.
+
+\paragraph{E5-1.}
+Part~(i) is correct and is the special case of the general inequality
+$\mathrm{CVaR}_\alpha(Z)\ge\mathbb{E}[Z]$. Case~A should read $\alpha>1-P$; at
+$\alpha=1-P$ one has $\mathrm{VaR}=0$ but both formulas give $\mathrm{CVaR}=1$, so the
+conclusion is unaffected.
+
+\paragraph{E5-2 Part (ii) replaced.}
+\begin{quote}
+\textbf{Proposition 4$'$.} For $Z=\mathbf 1_{\{\tau_F\le T\}}$,
+$\mathrm{CVaR}_\alpha(Z)=\min\{1,\,P(Z{=}1)/(1-\alpha)\}$. Hence for $\varepsilon<1$,
+$\mathrm{CVaR}_\alpha(Z)\le\varepsilon\iff P_\pi(\tau_F\le T)\le\varepsilon(1-\alpha)$.
+Because $S_F$ is absorbing, $P_\pi(\tau_F\le T)=\sum_{s\in S_F}\sum_a\mu(s,a,T)$ is linear in the
+time-unrolled occupancy measure $\mu$. Therefore maximising expected return subject to
+$\mathrm{CVaR}_\alpha(Z)\le\varepsilon$ is a linear programme with $|S||A|(T+1)$ variables,
+solvable in polynomial time.
+\end{quote}
+
+\paragraph{Removed claims.}
+The complexity $O(|S|^2|A|T\log(1/\varepsilon))$ has no derivation. The log-concavity
+assumption and the ``Applicability'' line are never used in the proof. The formulation
+``$\min\mathrm{CVaR}$ subject to $\mathrm{CVaR}\le\varepsilon$'' constrains the quantity
+it minimises. For a general cumulative cost $Z$, $\mathbb{E}[\max(Z-v,0)]$ is \emph{not}
+linear in the occupancy measure of the original MDP (state augmentation is needed); linearity
+holds for the ruin indicator. The same wording appears in the Abstract (L48--49),
+Contributions (L86) and Conclusion (L798) of Part~VII.
+
+% ---------------------------------------------------------------------
+\section{E6. Finite-horizon constraint versus infinite-horizon objective}
+Part~VII Definitions 40.2--40.3 (L131--147), Algorithm~1 (L631--655), Introduction
+(L65--72).
+
+\begin{enumerate}
+\item The safety constraint is finite-horizon ($P(\tau_F\le T)\le\varepsilon$) while the
+objective and Theorem~1 are infinite-horizon. A policy in $\Pi_{\mathrm{safe}}(T,\varepsilon)$
+can have $q=P(\tau_F<\infty)=1$ (always so in $M^*$ for $\theta>0$).
+\item If the conditional hazard $h_t$ at each decision is bounded below by $h>0$, then
+$P(\tau_F<\infty)=1$. Conversely, if $h_t\le\varepsilon_t$ with $\sum_t\varepsilon_t<\infty$,
+then $P(\tau_F<\infty)\le\sum_t\varepsilon_t$ and the survival probability is at least
+$\prod_t(1-\varepsilon_t)>0$.
+\item Hence allowing $\varepsilon_t\ge\varepsilon_{\mathrm{floor}}>0$ at every step in
+Algorithm~1 can drive the long-run ruin probability to $1$. This has the same structure as
+the Peters (2019) argument cited in the Introduction, so the text is in tension with itself.
+\end{enumerate}
+
+\paragraph{Decision (two stages).}
+Option~(a) $\varepsilon_{\mathrm{floor}}=0$ is rejected: $\varepsilon_{\mathrm{floor}}>0$ is deliberate
+(R1-FIX condition~2; the ``True Ruin as Hard Constraint'' invariant). Note also that
+$\varepsilon_t$ is an \emph{allowance}, not realised risk; if the realised hazard is small enough
+the problem does not arise.
+\begin{enumerate}
+\item \textbf{Now (option (c)):} state that the guarantee of Algorithm~1 is per horizon $T$ and
+does not bound long-run ruin probability, which may approach $1$ when the realised hazard stays
+bounded away from zero.
+\item \textbf{Proposal for v7.4 (option (b)), not adopted:} a lifetime ruin-budget ledger.
+Each executed action charges its estimated ruin-risk upper bound (the CVaR bound of
+Proposition~4$'$) to a cumulative ledger $L_t$; the allowance becomes
+$\varepsilon_t=\min(\varepsilon_{\max}(B_t),\varepsilon_{\mathrm{total}}-L_{t-1})$; when the ledger
+is exhausted only the hold policy and SAFE\_EXIT remain (their existence follows from the
+corrected Lemma~1). If the charges are valid upper bounds, lifetime ruin probability is at most
+$\varepsilon_{\mathrm{total}}$ by the union bound. This lowers the allowance below
+$\varepsilon_{\mathrm{floor}}$ once the budget is spent, i.e.\ it trades ``avoid paralysis'' against
+``lifetime safety''; that is a value judgement for the Human Sovereign and needs a Canon revision.
+\end{enumerate}
+
+% ---------------------------------------------------------------------
+\section{E7. Overstated wording}
+\begin{center}
+\small
+\begin{tabular}{@{}p{0.14\linewidth}p{0.36\linewidth}p{0.43\linewidth}@{}}
+\hline
+Location (Part~VII) & Current & Suggested\\
+\hline
+L36 & ``We prove four results with full rigor'' &
+ ``four results; Theorem~2 is an illustrative construction and Theorem~4(ii) is
+ restricted to the ruin indicator''\\
+L788 & ``four theorems proved with full mathematical rigour'' & same\\
+L39--49 & T2 as a general separation, T4 as log-concave tractability &
+ align with Theorem~2$'$ and Proposition~4$'$\\
+\hline
+\end{tabular}
+\end{center}
+
+% ---------------------------------------------------------------------
+\section{E8. Experiments (D1--D3 and the Abstract)}
+Part~VII Abstract L52--54, Experiments L667--743; Part~V Abstract L48--50, Experiments L440--487.
+Added by the second review. All values below are recomputed from the published table only; the
+experiments were not re-run.
+\begin{center}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\hline
+ & NRMO & CPO & RCPO & Lagrangian\\
+\hline
+D1 ruin & 0.106 & 0.248 & 0.118 & 0.278\\
+D2 ruin & 0.193 & 0.467 & 0.250 & 0.550\\
+D3 profit & 17{,}548 & 16{,}306 & 17{,}176 & 16{,}469\\
+D3 service level & 0.997 & 0.998 & 0.995 & 0.976\\
+\hline
+NRMO ruin reduction, D1 & --- & 57.3\% & 10.2\% & 61.9\%\\
+NRMO ruin reduction, D2 & --- & 58.7\% & 22.8\% & 64.9\%\\
+NRMO profit gain, D3 & --- & $+7.6\%$ & $+2.2\%$ & $+6.6\%$\\
+\hline
+\end{tabular}
+\end{center}
+\begin{enumerate}
+\item \textbf{D1 percentage.} ``57\% vs.\ Lagrangian (0.106 vs.\ 0.278)'' (Part~VII L728) is
+wrong: the reduction is 61.9\% (62\%); 57.3\% is the reduction versus CPO (0.248). Part~V (L476)
+already says 62\%, so the two Parts disagree. Suggested: ``62\% vs.\ Lagrangian (57\% vs.\ CPO)''.
+\item \textbf{Abstract ``57--65\% ruin reduction across three domains''} (Part~VII L52; Part~V
+L49). The range covers only CPO and Lagrangian (D1: 57.3\%, 61.9\%; D2: 58.7\%, 64.9\%). Against
+RCPO the reduction is only 10.2\% (D1) and 22.8\% (D2), and D3 shows no ruin difference (all
+methods 0). The Abstract should state per-baseline numbers including RCPO.
+\item \textbf{D3.} ``$+7.6\%$ vs.\ CPO'' is arithmetically right but uses the weakest baseline:
+$+6.6\%$ vs.\ Lagrangian, $+2.2\%$ vs.\ RCPO. Since all methods have zero ruin, attributing the
+gain to the emergency restock ``preventing stockout cascades'' is unsupported, and NRMO's service
+level (0.997) is below CPO's (0.998).
+\item \textbf{D1 confound.} Observation noise is method-specific,
+$\sigma=0.04/0.12/0.09/0.16$ (Part~VII L684--685). The order is not stated; if it is
+NRMO/CPO/RCPO/Lagrangian, the ruin ranking $0.106<0.118<0.248<0.278$ matches the noise ranking
+exactly, so the comparison is confounded with the noise level.
+\item \textbf{D2.} Every method has negative return and negative Sharpe ratio. NRMO's allocation
+$20\%+25\%\times B_t$ (L691) is a fixed heuristic, not Algorithm~1.
+\item \textbf{D1 threshold.} The observed ruin rate 0.106 exceeds the stated
+$\varepsilon_t=0.10$ (L730), though within noise (standard error
+$\sqrt{0.106\cdot0.894/500}\approx0.014$); and since $\varepsilon_t$ depends on the buffer, a
+fixed ``$\varepsilon_t=0.10$'' is ambiguous.
+\item \textbf{Scope.} The baselines are approximations by the paper's own account (L670--676);
+the results are directional evidence only.
+\end{enumerate}
+
+% ---------------------------------------------------------------------
+\section{E9. Other errors and overstatements}
+Added by the second review. Line numbers are Part~VII unless marked Part~V.
+\begin{enumerate}
+\item \textbf{Sup-norm (Abstract T3, L45--47).} ``Sup-norm near-optimality'' is false: $f^*$
+jumps at $0$ while $f_\lambda$ is continuous there, so
+$\sup_x\lvert f_\lambda(x)-f^*(x)\rvert=\Delta$ for every $\lambda$. Convergence holds only in
+$L^1$, i.e.\ in the objective value.
+\item \textbf{``Design choice'' (L149--157).} ``For policies in $\Pi_{\mathrm{safe}}(T,0)$,
+$P(\tau_F=\infty)=1$'' does not follow: $\Pi_{\mathrm{safe}}(T,0)$ constrains only $[0,T]$. This
+is the horizon mismatch of E6 in a place E6 did not cite.
+\item \textbf{Lagrangian argument (L407--411).} The claim that $\theta<\theta^*$ is
+``infeasible'' is wrong; such $\theta$ are feasible (smaller $\Omega$) but suboptimal.
+\item \textbf{Lemma~1 with $\varepsilon=0$ (L415--417; Part~V L269--271).} Theorem~2 invokes
+Lemma~1 with $\varepsilon=0$, but the lemma's (A3) requires $\varepsilon>0$. (The corrected
+lemma of E2 holds for $\varepsilon\ge0$.)
+\item \textbf{Remark after Theorem~3 (L554--557; Part~V L358).}
+``$\int f_3-\varepsilon_{\mathrm{floor}}\approx\varepsilon_{\mathrm{global}}-\Delta/3$'' mixes two
+quantities; it should read $\int f_3\approx\varepsilon_{\mathrm{global}}-\Delta/3$. Part~V's
+``$0.667\Delta$'' is exactly $0.719\Delta$ (normalised) or $0.683\Delta$ (unnormalised).
+\item \textbf{Theorem~4, Case~B (L591--597).} $\mathbb{E}[Z\mathbf 1_{\{Z\ge0\}}]$ is the wrong
+tail expression; it gives the right value only because $\mathrm{VaR}=0$. With $\mathrm{VaR}=0$ it
+should be $\mathbb{E}[Z]/(1-\alpha)$ (in general
+$\mathrm{VaR}+\mathbb{E}[(Z-\mathrm{VaR})^+]/(1-\alpha)$).
+\item \textbf{Algorithm~1 (L631--664).} Step~9, $\arg\max U(\pi_o)$, uses an infinite-horizon
+average that is not computable per option and is identically $0$ on $M^*$-like instances. Steps~6--7
+leave $\alpha$ unspecified. The existence of SAFE\_EXIT relies on (A2) holding from the
+\emph{current} state, which Lemma~1 does not provide (E2).
+\item \textbf{Part~V L47--48.} ``All theorem statements and proofs are self-consistent'' is
+false (E1--E5, E9).
+\item \textbf{Peters (2019) (L68--71; Part~V L56--58).} ``Any policy with positive ruin
+probability converges to ruin with probability one under repeated play'' is overstated: it needs a
+per-period ruin probability bounded below (E6, item~2). Not checked against the literature.
+\item \textbf{Setup gaps (L117--147; Part~V L103--109).} The initial distribution is never
+specified, although $P(\tau_F\le T)$ and Lemma~1 depend on it. $S$ is assumed finite, but D2 and
+D3 have continuous state.
+\item \textbf{Lagrangian framing.} At $\lambda^*$ the Lagrangian is constant in $\theta$ (E3-4),
+so a Lagrangian method cannot select $\theta^*$. This undercuts the framing of the
+``Lagrangian'' baseline.
+\item \textbf{``T1 scope'' (L749--755; Part~V L493--496).} ``CMDP achieves $U>0$'' is false (E1:
+$U=0$ for every policy on $M^*$).
+\end{enumerate}
+
+% ---------------------------------------------------------------------
+\section{Decisions and limits of verification}
+\paragraph{Decided (2026-12-03).}
+(1) The erratum is not included in v7.3; it is reserved for the next version. (2) The historical
+PDFs (v5.5, v7.2) are regenerated to satisfy the repository's paired-PDF rule. (3) E4-5: formula
+kept, conditions corrected to ``$\le$''. (4) E4-4: Theorem~3 downgraded to a characterisation.
+(5) E6: limitation stated now (option (c)); lifetime ruin-budget ledger proposed for v7.4.
+(6) Versioning: the erratum with the wording and downgrade changes is v7.3.1 (no behavioural
+change); the ledger is v7.4 (behavioural change, Canon revision).
+
+\paragraph{Second review (2026-12-09).}
+A second, independent review re-derived all items and found the first version mostly right. It
+changed the primary reward reading of $M^*$ to the literal $r(s,a)$ (E3-2; numbers in E3-4, E3-5,
+E3-8), strengthened E1 ($U=0$ for every policy on $M^*$), extended the E2 counterexample to the
+conclusion of the lemma for $\varepsilon<1/2$, corrected the boundary in E3-6 to
+$b>\Omega(1,T)$, separated the $\kappa\to0$ limits in Proposition~3$'$, and added E8 and E9. None of
+this changes behaviour; it stays within v7.3.1.
+
+\paragraph{Still open.}
+Adoption of the v7.4 ledger and of $\varepsilon_{\mathrm{total}}$; whether the implementation
+(DecisionCompass) uses the unnormalised $\varepsilon_{\max}$.
+
+\paragraph{Limits.}
+The audit rests on the text of the two chapters and numerical checks; no formal
+verification (Lean/Coq) and no literature cross-check were done; the second review
+(2026-12-09) likewise used no formal verification and no literature cross-check, and did not re-run
+the experiments. Passing the numerical checks confirms the numerical parts of the claims, not
+logical ones such as the counterexample of E2 or the concavity in E3-3; checks tagged
+\texttt{[arith]} only confirm arithmetic, and the E8 checks only recompute percentages from the
+published table. The confound in E8 assumes the noise levels are listed in the order
+NRMO/CPO/RCPO/Lagrangian.

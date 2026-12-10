@@ -1,0 +1,170 @@
+% =================================================================
+% Part XVII: NRMO v7.4 --- Lifetime Ruin Budget per Domain
+%   Normative. Adopted by the Human Sovereign on 2026-12-10.
+%   \input by NRMO_Integrated_System_v7_4.tex only (not by v7.3 / v7.3.1 /
+%   v7.2 / v5.5 masters). Markdown source of record:
+%   docs/V7_4_LIFETIME_BUDGET_PROPOSAL.md (sections 0--6b);
+%   decision record: docs/V7_4_ADOPTION_DECISION.md;
+%   Canon amendment: NORMATIVE_CANON.md section 13.
+%   Numerical experiment: tools/sim_v74_budget.py (seed 20261210).
+% =================================================================
+
+\part{NRMO v7.4 --- Lifetime Ruin Budget per Domain}
+
+\chapter{Lifetime Ruin Budget per Domain}
+\label{ch:v74-lifetime-ruin-budget}
+
+\paragraph{Status.}\begingroup\sloppy
+Normative from v7.4 (Human Sovereign decision, 2026-12-10). It amends the
+Normative Canon by adding section~13 (\texttt{NORMATIVE\_CANON.md}). It
+addresses the horizon mismatch recorded as item E6 of the Part~VII/V erratum
+(Chapter~\ref{ch:part7-math-erratum}): a per-decision bound on the probability of
+ruin is not a lifetime bound. Part~VII and Part~V are not edited.
+The reference implementation is DecisionCompass (money domain, private build).
+\par\endgroup
+
+\section{Design principle: show what it sees, what it aims for, and what happens next}
+
+Every number that affects admissibility through the budget is shown to the
+Human Sovereign together with three things:
+\begin{center}\small
+\begin{tabular}{@{}p{0.27\linewidth}p{0.66\linewidth}@{}}
+\hline
+What it sees & the inputs and their sources (asset type, age, retirement age, recovery capacity, this year's allowance and remainder)\\
+What it aims for & keep the lifetime probability of ruin within a general benchmark\\
+What happens next & which forward actions are removed; if none remain, HOLD, and the largest exposure with zero ruin probability\\
+\hline
+\end{tabular}
+\end{center}
+No hidden counter is kept. A number that cannot be shown to the person does not change a decision.
+
+\section{Why a lifetime bound is needed}
+
+Ruin is absorbing. If each decision is bounded by $\varepsilon$, the lifetime
+probability of at least one ruin after $n$ independent decisions is
+$1-(1-\varepsilon)^n$: with $\varepsilon=1\%$ this is about $10\%$ after 10
+decisions, $50\%$ after 70 and $95\%$ after 300. The property to protect is a
+bound on the lifetime probability of ruin.
+
+Alternatives rejected:
+\begin{itemize}
+\item a ledger of past risk that leaves only HOLD/EXIT when spent (passive ruin; it binds survivors with risk that is already over);
+\item recomputing the budget from the remaining life at every decision (it resets to the full amount each time; time inconsistency);
+\item reviews that may add budget (the total grows without bound).
+\end{itemize}
+
+\section{The rule}
+
+\subsection{Three layers per domain}
+\begin{center}\small
+\begin{tabular}{@{}p{0.24\linewidth}p{0.42\linewidth}p{0.27\linewidth}@{}}
+\hline
+Layer & What it does & May it grow?\\
+\hline
+Lifetime budget & total ruin probability that may be taken in a life & never; it may always be reduced\\
+Yearly review & cuts this year's allowance out of the remainder & only redistributes\\
+Monthly review & checks use within this year's allowance & within the year only\\
+\hline
+\end{tabular}
+\end{center}
+
+\subsection{Rules}
+\begin{enumerate}
+\item \textbf{Tighten only.} The budget may only narrow the admissible set; it never widens any existing bound.
+\item \textbf{Carry-over, no borrowing.} Unused allowance carries over, at most one year's worth. Next year's allowance cannot be used this year.
+\item \textbf{Cold reviews only.} Reviews are not made under heat markers (night, short sleep, right after a bad outcome, certainty language). A loosening change takes effect after 24 hours; a tightening change takes effect at once.
+\item \textbf{The yearly allowance is never zero.} Survivors are never left unable to act.
+\item \textbf{Leftover budget is not a target to spend.}
+\item \textbf{The ledger counts risk taken, not outcomes.} Survival does not refund budget and is not evidence that the estimate was right; estimates are corrected only at a yearly review, on recorded near-miss evidence.
+\end{enumerate}
+
+\subsection{Admissibility}
+Let $A_t$ be the admissible set before the budget, $p(a)$ the per-decision
+ruin probability of a forward action $a$ (Section~\ref{sec:v74-table}) and $b_t$
+the remaining allowance. The budget restricts admissibility to
+\[
+A'_t \;=\; \{a\in A_t : a \text{ is HOLD or EXIT}\}\;\cup\;\{a\in A_t : p(a)\le b_t\}.
+\]
+It applies to the whole of $A_t$, not only to the candidates presented. If
+$A'_t$ contains no forward action, the result is HOLD (an empty forward
+admissible set is HOLD). The rule does \emph{not} keep the smallest forward
+action when it exceeds the budget. The ruin probability of the action finally
+adopted is charged to the ledger. The governance--execution separation is
+unchanged: $A'_t=\mathrm{NRMO}(X_t)$, $a_t=\Omega(A'_t)$, $a_t\in A'_t$.
+
+\section{Age and recovery capacity}
+Recovery capacity $R(\text{age})$ is the share of total assets that can be
+rebuilt within the remaining working years. The default is the straight line
+\[
+R(\text{age}) = \operatorname{clip}\!\left(\frac{\text{retire}-\text{age}}{\text{retire}-22},\;0.05,\;1\right),
+\]
+with retirement age $65$ by default. The same action uses more budget at 64 than at 30.
+Budget headroom is permission to take risk, not safety in itself. Passive ruin
+(inflation, isolation) exists at every age, so allocations keep the person able to act.
+
+\section{Domains and defaults (general statistics)}
+Domains: health, money, relationships, work. Budgets are kept per domain;
+probabilities of different kinds of ruin are not added.
+\begin{itemize}
+\item \textbf{Money (enforced).} Ruin is a loss that cannot be rebuilt in the remaining working years. Yearly budget $0.07\%$ (personal bankruptcy filings in Japan, 2024: 76{,}309 against about 105 million adults); equal yearly allocation, carry-over at most one year.
+\item \textbf{Health (defaults; not enforced in the reference implementation).} Voluntary added annual death risk: default $10^{-4}$, ceiling $10^{-3}$, negligible below $10^{-6}$ (HSE tolerability of risk). Background mortality from the life table is shown for comparison only and does not consume the budget. Medical decisions belong to the person and their doctor and are outside the budget.
+\item \textbf{Cross-domain coupling (default).} After job loss, the weight of a money decision is multiplied by $1.5$ for a year and $1.1$ afterwards (Sullivan and von Wachter, 2009).
+\item \textbf{Relationships and work.} Recorded only.
+\end{itemize}
+The Human Sovereign may tighten any default at any time; loosening follows the cold-review rule.
+
+\section{From exposure to ruin probability (money)}
+\label{sec:v74-table}
+Applications do not estimate a ruin probability per decision. A table maps the
+application's quantity (exposure, the share of total assets placed in the
+asset) to the theory's quantity (probability). A decision is ruinous in a row
+when exposure $\times$ loss $> R(\text{age})$; its per-decision ruin
+probability is the sum of the row probabilities where this holds.
+\begin{center}\small
+\begin{tabular}{@{}p{0.2\linewidth}p{0.2\linewidth}p{0.5\linewidth}@{}}
+\hline
+Asset & (annual probability, loss of position) & Basis\\
+\hline
+Deposits & none & within deposit insurance\\
+Stock index & $(0.03, 0.5)$, $(0.01, 0.8)$ & S\&P 500 1929--32 and 2007--09; Nikkei 225 1989--2009 (about $-82\%$, 34 years to recover)\\
+Single stock & $(0.10, 0.5)$, $(0.015, 0.9)$ & about 40\% of US stocks fell 70\% or more from peak and never recovered (1980--2014)\\
+Margin ($\approx 3\times$) & $(0.15, 1.0)$ & a fall of about 33\% wipes out the position\\
+Crypto & $(0.25, 0.8)$ & falls of 75--85\% about once in four years\\
+\hline
+\end{tabular}
+\end{center}
+Every row probability exceeds the yearly money budget, so under the budget the
+rule becomes ``take no bet that cannot be rebuilt'': an exposure cap
+$R(\text{age})/\text{worst loss}$ that depends on age and asset type. This has
+the same form as the exposure cap applications already use; the table makes
+the theory (a probability budget) and the application (an exposure cap) the
+same thing. Bets within the cap have zero ruin probability, so a spent budget
+never leaves the person unable to act.
+
+\section{Numerical experiment}
+\texttt{tools/sim\_\allowbreak{}v74\_\allowbreak{}budget.py}: 20{,}000 lives, ages 30--69, one decision a year, fixed seed.
+\begin{center}\small
+\begin{tabular}{@{}p{0.55\linewidth}p{0.17\linewidth}p{0.17\linewidth}@{}}
+\hline
+Policy & Lifetime ruin & Exposure taken / desired\\
+\hline
+F current (1\% per decision, no lifetime bound) & 10.2\% & 0.72\\
+A ledger (lifetime 2.8\%, zero when spent) & 2.1\% & 0.67\\
+B shrink with count ($1\%/k^2$) & 1.1\% & 0.66\\
+C this rule (lifetime 2.8\%, equal yearly, carry-over 1 year) & 0.0\% & 0.65\\
+\hline
+\end{tabular}
+\end{center}
+\paragraph{Limits.} The table is coarse; because every row exceeds the budget,
+C coincides with ``no bet beyond the cap''. Adding events rarer than $0.07\%$ a
+year would give C a small positive ruin rate. Independence, one decision a year,
+a linear $R$ and $R=1$ at age 30 are rough assumptions. $R$ ignores the
+composition of assets, income, pensions and family.
+
+\section{Reference implementation (non-normative)}
+DecisionCompass, private build, money domain only
+(\texttt{decisioncompass/core/ruin\_\allowbreak{}budget.py},
+\texttt{nrmo\_\allowbreak{}bridge/device\_\allowbreak{}safety.py}, DecisionCompass PR \#155).
+The budget is applied first, over the whole admissible set, on device; age,
+retirement age, the ledger and the asset type never leave the device.
+Health, relationships and work are not enforced there.

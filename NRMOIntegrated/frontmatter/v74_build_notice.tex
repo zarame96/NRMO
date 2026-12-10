@@ -1,0 +1,27 @@
+% frontmatter/v74_build_notice.tex
+% v7.4-build-only frontmatter notice. Not included by the v7.3.1, v7.3 or v7.2 master files.
+\chapter*{v7.4 Build Notice}
+\addcontentsline{toc}{chapter}{v7.4 Build Notice}
+
+\nrmobox{Read this before the v7.3.1 material below}{
+This is \textbf{NRMO Integrated System v7.4}, designated the current
+\textbf{publication of record} on 2026-12-10 by the Human Sovereign, in
+place of v7.3.1. It contains the entire v7.3.1 text unchanged plus one new
+\emph{normative} Part.\\[0.5em]
+\textbf{What is new in this build}: Part~XVII, ``Lifetime Ruin Budget per
+Domain'' (Chapter~\ref{ch:v74-lifetime-ruin-budget}). It adds a lifetime bound
+on the probability of ruin, kept per domain, allocated yearly and checked
+monthly, tighten-only, with carry-over of at most one year and no borrowing.
+It restricts the admissible set; an empty forward admissible set is HOLD.
+This is a \textbf{behavioural change}, and \texttt{NORMATIVE\_CANON.md} is
+amended by a new section~13.\\[0.5em]
+\textbf{What is not changed}: Part~VII and Part~V, the erratum chapter, all
+other Parts, appendices and frontmatter. The governance--execution separation
+($a_t\in A_t$) is unchanged.\\[0.5em]
+\textbf{Limits}: the defaults come from general statistics and a coarse
+exposure-to-ruin table; the numerical experiment is a simple simulation
+(\texttt{tools/sim\_\allowbreak{}v74\_\allowbreak{}budget.py}), not empirical validation.\\[0.5em]
+The v7.3.1 and v7.3 Build Notices and the frontmatter pages that follow are
+preserved unmodified as historical publication material. See
+\texttt{docs/V7\_4\_ADOPTION\_DECISION.md}.
+}

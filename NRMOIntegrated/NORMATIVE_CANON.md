@@ -235,6 +235,20 @@ After adoption of this Canon:
 8. run a full-text consistency audit for `MISSION`, `CORE`, `NORMAL`, `SAFE`, `SHUTDOWN`, `HOLD`, `Norn`, `Type ZERO`, `TRAINING`, `HARE`, and authority terminology;
 9. only after specification freeze, assess DecisionCompass conformance and create implementation issues for genuine behavioral deltas.
 
+
+## 13. Lifetime Ruin Budget (v7.4)
+
+Adopted by the Human Sovereign on 2026-12-10 (`docs/V7_4_ADOPTION_DECISION.md`). Specification: Part XVII of NRMO Integrated System v7.4 (`parts/part17_v74_lifetime_ruin_budget.tex`); defaults and table: `docs/V7_4_LIFETIME_BUDGET_PROPOSAL.md` §6a–6b.
+
+1. A per-decision bound on the probability of ruin is not a lifetime bound. NRMO additionally keeps a **lifetime ruin budget per domain** (health, money, relationships, work), allocated yearly and checked monthly.
+2. The lifetime budget never grows; it may always be reduced. Unused allowance carries over at most one year; there is no borrowing. The yearly allowance is never zero.
+3. The budget is a **governance** constraint: it narrows the admissible set, `A'_t ⊆ A_t`, over the whole of `A_t`, and is **tighten-only** — it never widens an existing bound. If no forward action remains, the result is HOLD; the smallest forward action is not retained when it exceeds the budget. StrongEngine Ω Full selects within `A'_t` (`a_t ∈ A'_t`).
+4. The ledger counts risk taken, not outcomes. Survival does not refund budget and is not evidence that an estimate was right.
+5. Reviews are made only in a cold state. A loosening change takes effect after 24 hours; a tightening change takes effect at once.
+6. Transparency is normative: every number that changes admissibility through the budget is shown with what it sees, what it aims for, and what happens next. No hidden counter changes a decision.
+7. Where an implementation has no per-decision ruin probability, it uses a published mapping from its own quantities (e.g. exposure by asset type and age-dependent recovery capacity) to probability, and states its defaults and sources.
+8. Medical decisions are outside the health budget.
+
 ---
 
 This Canon resolves terminology and authority. It does not erase historical research, negative results, or superseded specifications; it makes their authority explicit.
