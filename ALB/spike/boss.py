@@ -16,7 +16,9 @@ import spike as S
 WG = np.linspace(0.0, 2.0, 81)          # wealth grid
 NS = 80
 _rng = np.random.default_rng(11)
-_Z, _E, _U = _rng.standard_normal(NS), _rng.standard_normal(NS), _rng.random(NS)
+_Z = S._std(_rng.standard_normal(NS // 2))
+_E = S._std(_rng.standard_normal(NS // 2))
+_U = _rng.random(NS)
 
 
 def returns(m, s):

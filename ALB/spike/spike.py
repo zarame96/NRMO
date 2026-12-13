@@ -78,8 +78,13 @@ class Belief:
 
 # ---------------------------------------------------------------- ALB optimiser
 _RNG = np.random.default_rng(7)
-_Z = _RNG.standard_normal(600)
-_E = _RNG.standard_normal(600)
+def _std(a):
+    a = np.concatenate([a, -a])                     # antithetic: exact zero mean
+    return a / a.std()
+
+
+_Z = _std(_RNG.standard_normal(300))
+_E = _std(_RNG.standard_normal(300))
 _C = _RNG.random(600) < P_CRASH
 
 

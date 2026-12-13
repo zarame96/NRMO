@@ -5,5 +5,8 @@
 - `spike.py` — 試験の場、ALB 成長率型（Kelly）、StrongEngine Ω Full との比較。`python3 spike.py 3000`（厳しい世界: `python3 spike.py 3000 wrong`）
 - `levers.py` — 成長率を上げる方法（上限、張りすぎ、機会の数）
 - `boss.py` — ALB ボス戦型（期限までに目標に届く確率を最大化）
+- `real.py` — 実データ（作り手が作っていない世界）での検証。Ken French Data Library の
+  `49_Industry_Portfolios_CSV.zip` と `F-F_Research_Data_Factors_CSV.zip` を取得・展開したディレクトリを渡す:
+  `python3 real.py <dir> 2000`。データはリポジトリに含めない
 
 StrongEngine は DecisionCompass のものを読み込む。`DC_ROOT` に DecisionCompass のチェックアウトを指定する。numpy が要る。
