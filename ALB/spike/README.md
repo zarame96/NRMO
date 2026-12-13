@@ -9,5 +9,6 @@
   `49_Industry_Portfolios_CSV.zip` と `F-F_Research_Data_Factors_CSV.zip` を取得・展開したディレクトリを渡す:
   `python3 real.py <dir> 2000`。データはリポジトリに含めない
 - `randworld.py` — データのないランダムな世界（世界の性質を毎回ランダムに決め、エンジンには知らせない）: `python3 randworld.py 150 200`
+- `learn.py` — 同じ世界で機会を順番に経験し、前の機会から世界を学ぶ: `python3 learn.py 150 200`
 
 StrongEngine は DecisionCompass のものを読み込む。`DC_ROOT` に DecisionCompass のチェックアウトを指定する。numpy が要る。
