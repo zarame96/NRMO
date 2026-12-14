@@ -13,5 +13,6 @@
 - `simil.py` — 似た萌芽を探し一本にまとめる記憶と、最初の機会がラスボスの場合: `python3 simil.py 60 240 1500`（得な種類が混ざる世界: `WORLD=mixed`）
 - `sociable_alb.py` — 社交数の Loom 層を「似ている」の索引に使う（NRMO #38）。`SOC_CORE` に研究用コード `nrmo_v72_phase1/core` のパスを指定: `python3 sociable_alb.py 60 240`
 - `sociable2.py` — 上の拡張: 水準のずれもまとめる軌道（状態の変化で区切る）と、失敗の面を手がかりに加える。萌芽の間の損得はどの記憶にも見せる: `python3 sociable2.py 60 240`
+- `breakthrough.py` — 改善のない巡回は変える（D12）。停滞の検出（滞留時間つき）と、成功した道で次のやり方を選ぶ: `python3 breakthrough.py 300 400 [種]`
 
 StrongEngine は DecisionCompass のものを読み込む。`DC_ROOT` に DecisionCompass のチェックアウトを指定する。numpy が要る。
