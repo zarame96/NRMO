@@ -21,6 +21,8 @@
 - `conductor.py` — §7 全部入りのエンジンと指揮者（D15）。型を混ぜた世界で、基本 / 全部入り / 指揮者つき を比較: `python3 conductor.py 500 400 [種]`
 - `orchestra.py` — §7.1 オーケストレーター。資金と作業を同時に使え、役（演者・育て役・斥候・更新役）を並列に走らせる。`conductor.py` と同じ世界: `python3 orchestra.py 500 400 [種]`（§7.2 の不具合修正 PLANFIX・SEENFIX は既定で入っている。§7.1 の数字は両方を外した状態で、`read_eval.py` の A で再現できる）
 - `read_eval.py` — §7.2 読みの比較（§7.1 のまま / 不具合修正 / すり減りを差し引く読み / ＋損失中は探らない / 完璧な読み＝上限）: `python3 read_eval.py 500 400 71 172 273`
+- `shinobi_boss.py` — §7.3 本物の Shinobi（DC の core/shinobi_engine.py）と、Shinobi の仕組みで ALB の部品を束ねたものを、ボス戦（§4.3 の世界）で比較: `DC_ROOT=<DC> DC_CORE=<DC>/NRMOIntegrated/code/python/nrmo_v72_phase1/core python3 shinobi_boss.py 1500 [種] [base|wrong]`
+- `boss_ceiling.py` — §7.3 ボス戦の上限（本当の得を教えたボス戦型）: `python3 boss_ceiling.py 1500 [種] [base|wrong]`
 - `clues.py` — 萌芽の形以外の手がかり（長く見る、結果のつながり、文脈の札）: `python3 clues.py 60 240`
 
 StrongEngine は DecisionCompass のものを読み込む。`DC_ROOT` に DecisionCompass のチェックアウトを指定する。numpy が要る。
