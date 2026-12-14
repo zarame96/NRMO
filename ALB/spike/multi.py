@@ -127,7 +127,7 @@ def main():
            ("knows true edges, 1 slot", 1, False, True), ("knows true edges, 3 slots", 3, False, True)]
     rng = np.random.default_rng(seed)
     worlds = [RT.draw_world(rng) for _ in range(nw)]
-    res = {c[0]: [run(c[1], c[2], w, 7000 + i, T, c[3]) for i, w in enumerate(worlds)] for c in cfg}
+    res = {c[0]: [run(c[1], c[2], w, seed * 100000 + i, T, c[3]) for i, w in enumerate(worlds)] for c in cfg}
     base = np.array([g for g, _ in res[cfg[0][0]]])
     print(f"worlds={nw}, steps={T}, seed={seed}; growth per step x100")
     print(f"{'engine':28s} {'median':>8s} {'worst 5%':>9s} {'share > 0':>9s} {'beats 1 slot':>12s} {'changes/100':>11s}")

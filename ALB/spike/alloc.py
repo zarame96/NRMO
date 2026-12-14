@@ -146,7 +146,7 @@ def sweep(nw, T, seed):
                   a = np.sqrt(abs(rho) / (1 - abs(rho))) * w["sig_e"]
                   sign = np.ones(M) if rho >= 0 else np.array([1, -1, 1, -1])
                   w["b1"] = w["b2"] = a * sign
-                  sd = 77000 + i
+                  sd = seed * 100000 + i
                   c, j = run("concentrate", w, sd, T)[0], run("joint", w, sd, T)[0]
                   d_est.append(j - c)
                   # true-parameter version of both
@@ -175,7 +175,7 @@ def main():
         print(f"{'method':14s} {'median':>8s} {'worst 5%':>9s} {'ruin':>6s} {'beats (1)':>9s} {'pred-real':>9s}")
         base = None
         for m in methods:
-            out = [run(m, w, 9000 + i, T) for i, w in enumerate(worlds)]
+            out = [run(m, w, seed * 100000 + i, T) for i, w in enumerate(worlds)]
             g = np.array([o[0] for o in out])
             if base is None:
                 base = g

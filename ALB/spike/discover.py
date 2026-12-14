@@ -28,6 +28,8 @@ Engines (same periods, same costs):
   adaptive  - each period picks bet / search / slide by the estimated gain over the
               remaining periods minus the cost, learning how well search and slide pay in
               this world; stops exploring when neither is worth its cost
+  adaptive_flip - adaptive, with the flip as one more option, valued from its own flips;
+              a flip that comes out worse costs the current best line
   hindsight - fixed, but given from the start every line that adaptive found in the end
               (separates the value of finding lines from the value of choosing among them)
 Usage: python3 discover.py [worlds per type] [periods] [seed]
@@ -50,8 +52,8 @@ def g_half(p, b):
 
 
 def draw_world(rng, kind):
-    def line(edge):
-        b = rng.uniform(0.8, 1.5)
+    def line(edge, r=rng):
+        b = r.uniform(0.8, 1.5)
         p = float(np.clip((1 + edge) / (1 + b), 0.05, 0.95))
         return [p, b, 0]          # p, b, slide count
     vis = [line(-rng.uniform(0.01, 0.12)) for _ in range(3)]
@@ -73,7 +75,7 @@ def run(engine, w, seed, T, start=None):
     lines = [list(x) for x in (start if start is not None else w["vis"])]
     lw, low, spent, n_s, n_r, n_f = 0.0, 0.0, 0.0, 0, 0, 0
     t_first = None
-    found_s, gain_r = [], []                         # adaptive's experience
+    found_s, gain_r, found_f = [], [], []            # adaptive's experience
     for t in range(T):
         edges = [p * b - (1 - p) for p, b, _ in lines]
         i = int(np.argmax(edges)); e = edges[i]
@@ -86,7 +88,7 @@ def run(engine, w, seed, T, start=None):
             act = "slide"
         elif engine == "flip" and e < E_MIN and n_f < S_MAX:
             act = "flip"
-        elif engine == "adaptive":
+        elif engine in ("adaptive", "adaptive_flip"):
             left = T - t
             g_now = g_half(*lines[i][:2])
             # one more search: chance it finds a line better than the best (from experience,
@@ -101,8 +103,17 @@ def run(engine, w, seed, T, start=None):
             p_r = (len(ok) + 0.5) / (len(gain_r) + 1)
             step = np.mean(ok[-5:]) if ok else 0.01
             vr = p_r * (g_half(min(p + step, 0.95), b) - g_now) * left - CR - g_now
-            best = max(("bet" if e > 0 else "wait", 0.0), ("search", vs), ("slide", vr), key=lambda z: z[1])
-            act = best[0]
+            opts = [("bet" if e > 0 else "wait", 0.0), ("search", vs), ("slide", vr)]
+            if engine == "adaptive_flip":
+                # flip: chance the new game beats the current best, from this engine's own flips
+                # (Jeffreys); if it comes out worse, the current best line is lost
+                fb = [x for x in found_f if x > e + 0.01]
+                p_f = (len(fb) + 0.5) / (len(found_f) + 1)
+                G_f = (np.mean([g_half((1 + x) / 2.1, 1.1) for x in fb]) if fb else g_half(1.04 / 2.1, 1.1)) - g_now
+                g_2nd = g_half(*lines[int(np.argsort(edges)[-2])][:2]) if len(edges) > 1 else 0.0
+                vf = p_f * max(G_f, 0) * left - (1 - p_f) * (g_now - g_2nd) * left - CF - g_now
+                opts.append(("flip", vf))
+            act = max(opts, key=lambda z: z[1])[0]
         if act == "bet":
             p, b, _ = lines[i]
             f = 0.5 * e / b
@@ -112,7 +123,7 @@ def run(engine, w, seed, T, start=None):
             lw += np.log(1 - CS); spent += CS; n_s += 1
             if wrng.random() < w["q"]:
                 x = wrng.normal(w["hid_mu"], w["hid_sd"])
-                lines.append(w["line"](x)); found_s.append(x)
+                lines.append(w["line"](x, wrng)); found_s.append(x)
             else:
                 found_s.append(-1.0)            # nothing found
         elif act == "slide":
@@ -124,7 +135,8 @@ def run(engine, w, seed, T, start=None):
         elif act == "flip":
             lw += np.log(1 - CF); spent += CF; n_f += 1
             # a new game drawn from this world's usual games, with a wider spread; slides are lost
-            lines[i] = w["line"](wrng.normal(w["hid_mu"], 2 * w["hid_sd"]))
+            x = wrng.normal(w["hid_mu"], 2 * w["hid_sd"])
+            lines[i] = w["line"](x, wrng); found_f.append(x)
         low = min(low, lw)
     return dict(g=lw / T * 100, ruin=low < np.log(0.5), first=t_first if t_first is not None else T,
                 spent=spent * 100, lines=lines, explored=n_s + n_r + n_f)
@@ -135,7 +147,7 @@ def main():
     T = int(sys.argv[2]) if len(sys.argv) > 2 else 300
     seed = int(sys.argv[3]) if len(sys.argv) > 3 else 62
     rng = np.random.default_rng(seed)
-    engines = ["fixed", "search", "slide", "flip", "adaptive", "hindsight"]
+    engines = ["fixed", "search", "slide", "flip", "adaptive", "adaptive_flip", "hindsight"]
     print(f"worlds/type={nw}, periods={T}, seed={seed}")
     for kind in ["hidden", "slide", "futile", "both"]:
         worlds = [draw_world(rng, kind) for _ in range(nw)]
@@ -147,9 +159,9 @@ def main():
             out = []
             for i, w in enumerate(worlds):
                 if eng == "hindsight":
-                    out.append(run("fixed", w, 5000 + i, T, start=res["adaptive"][i]["lines"]))
+                    out.append(run("fixed", w, seed * 100000 + i, T, start=res["adaptive"][i]["lines"]))
                 else:
-                    out.append(run(eng, w, 5000 + i, T))
+                    out.append(run(eng, w, seed * 100000 + i, T))
             res[eng] = out
             g = np.array([o["g"] for o in out]); base = np.array([o["g"] for o in res["fixed"]])
             print(f"{eng:10s} {np.median(g):+11.4f} {np.percentile(g, 5):+9.4f} {np.mean([o['ruin'] for o in out]):6.3f} "

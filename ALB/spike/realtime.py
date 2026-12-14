@@ -166,7 +166,7 @@ def main():
     for i in range(nw):
         w = draw_world(rng)
         for p in pols:
-            out[p].append(run(p, w, 7000 + i, T))
+            out[p].append(run(p, w, seed * 100000 + i, T))
     jg = np.array([o["g"] for o in out["joseki"]])
     print(f"worlds={nw}, steps={T}, seed={seed}; growth per step x100 (median)")
     print(f"{'policy':32s} {'growth':>8s} {'worst 5%':>9s} {'beats joseki':>12s} {'changes/100':>11s} "
