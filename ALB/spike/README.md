@@ -15,6 +15,7 @@
 - `sociable2.py` — 上の拡張: 水準のずれもまとめる軌道（状態の変化で区切る）と、失敗の面を手がかりに加える。萌芽の間の損得はどの記憶にも見せる: `python3 sociable2.py 60 240`
 - `breakthrough.py` — 改善のない巡回は変える（D12）。停滞の検出（滞留時間つき）と、成功した道で次のやり方を選ぶ: `python3 breakthrough.py 300 400 [種]`
 - `realtime.py` — リアルタイムエンジン（定跡と最善、D13）。読み直しの契機を比べる。`SIZE=1` で賭け金を見込みに合わせる: `python3 realtime.py 300 400 [種]`
+- `multi.py` — 複数の定跡を同時に走らせる・すり減る前に休ませる: `python3 multi.py 300 400 [種]`
 - `clues.py` — 萌芽の形以外の手がかり（長く見る、結果のつながり、文脈の札）: `python3 clues.py 60 240`
 
 StrongEngine は DecisionCompass のものを読み込む。`DC_ROOT` に DecisionCompass のチェックアウトを指定する。numpy が要る。
