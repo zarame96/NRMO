@@ -32,6 +32,8 @@ Reading work (v0.2 §7.2, compared by read_eval.py): READ="sprt", REF, DECLINE, 
 PLANFIX (keep growing the line in play), SEENFIX (value search/flip from first readings),
 EST="model" with DOUBT (wear-aware reading), XCAP, DD_WORK (no new work in drawdown),
 EST="oracle" (true edges: the ceiling, diagnostic only). TRACE / STATS are diagnostics.
+Attack parts from StrongEngine / MaxForwardEngine (v0.2 §7.4, compared by attack_eval.py): SMALL, LADDER,
+STOP2, WOLF, EXPIRE, PASSIVE, RACE, TS, and the work-spending budget SPEND_BASE / SPEND_GAIN.
 Usage: python3 orchestra.py [worlds] [periods] [seed]
 """
 import sys
@@ -55,6 +57,22 @@ A_W, TAU_HAT, REC_HAT = 0.01, 60.0, 0.025   # model reading: the shape of wear (
 DOUBT = 0.2       # model reading: on a surprise or decline signal, the first reading's weight is multiplied by this
 DD_WORK = 1.0     # orchestra: no new work job while capital is down more than this from its peak
 XCAP = 1.0        # orchestra: the largest share of capital on one line
+# --- attack parts taken from StrongEngine / MaxForwardEngine (v0.2 §7.4); all off by default, orchestra only
+SMALL = False     # ② Small Reversible Attack: when the reading is below 0 but within SMALL_K standard errors, stake XP
+SMALL_K, XP, PROBE_MAX = 1.0, 0.1, 20   # at most PROBE_MAX small stakes per line per rule
+LADDER = False    # ⑫ staged ladder: stake x 0.25 (probe) -> gate 1 (G1 results, mean > 0) -> x 0.6 -> gate 2 (G2) -> x 1
+G1, G2 = 10, 30
+STOP2 = False     # ⑤ stop conditions: two failed attempts on a line (a run stopped by a signal with a losing mean) -> ban it BAN periods
+BAN = 50
+WOLF = False      # ⑰ Wolf deep read: when the line in play reads above WOLF_E, read it over WE_W results instead of W
+WOLF_E, WE_W = 0.008, 40
+EXPIRE = False    # ⑬ expiring hold: the work slot rests at most EXP periods, then a probe (PROBE_N small stakes on the best line)
+EXP, PROBE_N = 50, 5
+PASSIVE = False   # ⑩⑭㉑ passive-ruin check: IDLE_MAX periods with no stake and no work, and no drawdown -> probe and a new job
+IDLE_MAX = 20
+RACE = False      # ⑳㉓ opportunity expansion / race: no drawdown (< 5%) and the reading above E_IN -> 0.75 Kelly instead of 0.5
+SPEND_BASE, SPEND_GAIN = 1.0, 0.5   # orchestra: work spending allowed up to SPEND_BASE of capital + SPEND_GAIN of the gains so far (1.0 = off)
+TS = False        # ㉒ Thompson: success chances of slide and search drawn from their Beta posteriors when jobs are valued
 SEENFIX = True    # orchestra/all-in: value search and flip from first readings, not from grown lines
 PLANFIX = True    # orchestra: keep growing a line that became the one in play until it reaches +E_IN
 STATS = None      # diagnostics: stops by signal, and whether the line truly still had an edge
@@ -85,6 +103,9 @@ def run(engine, w, seed, T):
     play = None                                    # orchestra: the player's line
     job, theme, jb, e0, since = None, None, 0.0, None, 0
     rest_until, rest_wait, jobs = 0, 2 * H, 0
+    ts_rng = np.random.default_rng(seed + 11)
+    probe_left, idle = 0, 0
+    nban, nrace = 0, 0
 
     def mu_now(L):
         return L.mu - 0.01 * (1 - np.exp(-L.wear / w["tau"]))
@@ -139,6 +160,12 @@ def run(engine, w, seed, T):
         else:
             ests = [est(L, t) if L is not cur else (np.mean(seg[-W:]) * len(seg[-W:]) + est(L, t) * 4) / (len(seg[-W:]) + 4)
                     for L in lines]
+        if engine == "orchestra" and WOLF and cur is not None and cur in lines and len(seg) >= W:
+            j = lines.index(cur)
+            if ests[j] > WOLF_E:     # a favourable window: read deeper
+                ests[j] = (np.sum(seg[-WE_W:]) + est(cur, t) * 12) / (len(seg[-WE_W:]) + 12)
+        if engine == "orchestra" and STOP2:
+            ests = [x if getattr(L, "ban", -1) < t else -1.0 for x, L in zip(ests, lines)]
         bi = int(np.argmax(ests))
         # --- capital (player)
         if engine == "orchestra":
@@ -168,14 +195,15 @@ def run(engine, w, seed, T):
             p = 0.5 * float(np.exp(-0.5 * zz * zz) / (1 + abs(zz))) if zz > 0 else 0.5
             if move == "search":
                 tr = tries["search"]
-                p *= (sum(1 for x in tr if x > -0.5) + 1) / (len(tr) + 2)
+                hit = sum(1 for x in tr if x > -0.5)
+                p *= ts_rng.beta(hit + 1, len(tr) - hit + 1) if (TS and engine == "orchestra") else (hit + 1) / (len(tr) + 2)
             G = g(max(m + sd, thr + 0.002), s_hat) - g_now
             return p * max(G, 0) * left - (CS if move == "search" else CF)
 
         def v_slide(j):
             hist = tries["slide"]
             ok = [x for x in hist if x > 0]
-            p = (len(ok) + 0.5) / (len(hist) + 1)
+            p = ts_rng.beta(len(ok) + 0.5, len(hist) - len(ok) + 0.5) if (TS and engine == "orchestra") else (len(ok) + 0.5) / (len(hist) + 1)
             step = np.mean(ok[-5:]) if ok else 0.002
             e_j = ests[j]
             if PLANFIX:
@@ -209,10 +237,19 @@ def run(engine, w, seed, T):
                 if done or jb <= 0 or (since >= DW and not pays):
                     fruitless = e <= e0 + 0.001
                     rest_wait = rest_wait * 2 if fruitless else 2 * H
+                    if EXPIRE:
+                        rest_wait = min(rest_wait, EXP)
                     if fruitless:
                         rest_until = t + rest_wait
                     job, theme = None, None
-            if job is None and t >= rest_until and (DD_WORK >= 1 or (peak - lw) < np.log(1 / (1 - DD_WORK))):   # hand out the next job
+            if job is not None and not (SPEND_BASE >= 1 or spent < SPEND_BASE + SPEND_GAIN * max(0.0, np.exp(peak) - 1)):
+                job, theme = None, None              # the spending budget is used up
+            if EXPIRE and job is None and t == rest_until and rest_until > 0:
+                probe_left = PROBE_N                 # the hold expired: move up to a small probe
+            if PASSIVE and idle >= IDLE_MAX and (peak - lw) < np.log(1 / 0.9):
+                probe_left, rest_until, idle = PROBE_N, t, 0     # passive ruin: moving too little
+            house_ok = SPEND_BASE >= 1 or spent < SPEND_BASE + SPEND_GAIN * max(0.0, np.exp(peak) - 1)
+            if job is None and t >= rest_until and house_ok and (DD_WORK >= 1 or (peak - lw) < np.log(1 / (1 - DD_WORK))):   # hand out the next job
                 cands = [("search", None, v_new("search"))]
                 cands += [("slide", lines[j], v_slide(j)) for j in range(len(lines))]
                 dj = dead()
@@ -231,13 +268,43 @@ def run(engine, w, seed, T):
         if TRACE is not None:
             TRACE.append((t, work, wj, round(e,4), round(lines[pi].mu,4), [round(L.mu,4) for L in lines][:6], [round(x,4) for x in ests][:6]))
         # --- carry out capital
-        if engine in ("base", "all-in", "orchestra") and e > 0:
+        x_force = None
+        if engine == "orchestra" and e <= 0:
+            Lp = lines[pi]
+            n_l = getattr(Lp, "nb", 0)          # results on this line since its rule last changed
+            if probe_left > 0:
+                x_force = XP; probe_left -= 1
+            elif (SMALL and e > -SMALL_K * s_hat / np.sqrt(n_l + 4) and getattr(Lp, "ban", -1) < t
+                  and getattr(Lp, "probes", 0) < PROBE_MAX):
+                x_force = XP; Lp.probes = getattr(Lp, "probes", 0) + 1
+        betting = engine in ("base", "all-in", "orchestra") and (e > 0 or x_force is not None)
+        if engine == "orchestra":
+            idle = 0 if (betting or work is not None) else idle + 1
+        if betting:
             L = lines[pi]
             if L is not cur:
                 close(t); cur = L; stuck, cool, cusum, expect = 0, W, 0.0, e
             n_eff = len(seg[-W:]) + 4
             e_bet = e - SHRINK * s_hat / np.sqrt(n_eff)
-            x = float(np.clip(0.5 * e_bet / s_hat ** 2, 0.0, XCAP if engine == "orchestra" else 1.0))
+            kf = 0.75 if (engine == "orchestra" and RACE and e > E_IN and (peak - lw) < np.log(1 / 0.95)) else 0.5
+            x = float(np.clip(kf * e_bet / s_hat ** 2, 0.0, XCAP if engine == "orchestra" else 1.0))
+            if kf > 0.5 and 0.5 * e_bet / s_hat ** 2 < XCAP:
+                nrace += 1                           # race changed the stake (not already at the cap)
+            if engine == "orchestra" and LADDER:
+                nb, rsum = getattr(L, "nb", 0), getattr(L, "rsum", 0.0)
+                stage = getattr(L, "stage", 0)
+                if stage == 0 and nb >= G1:
+                    stage = 1 if rsum > 0 else 0
+                    if rsum <= 0:
+                        L.nb, L.rsum = 0, 0.0          # gate 1 failed: start the probe again
+                elif stage == 1 and nb >= G2:
+                    stage = 2 if rsum > 0 else 0
+                    if rsum <= 0:
+                        L.nb, L.rsum = 0, 0.0
+                L.stage = stage
+                x *= (0.25, 0.6, 1.0)[stage]
+            if x_force is not None:
+                x = x_force
             if engine == "orchestra" and RISK:
                 dd = peak - lw
                 x *= 1.0 if dd < np.log(1 / 0.9) else (0.5 if dd < np.log(1 / 0.8) else 0.25)
@@ -245,6 +312,7 @@ def run(engine, w, seed, T):
             L.wear += 1
             lw += np.log(max(1 + x * r - (1 - x) * IDLE, 1e-9))
             seg.append(r); rs.append(r)
+            L.nb, L.rsum = getattr(L, "nb", 0) + 1, getattr(L, "rsum", 0.0) + r
             if EST == "bayes":
                 est(L, t); L.sw += r; L.sn += 1
             if EST == "model":
@@ -277,6 +345,11 @@ def run(engine, w, seed, T):
                         STATS.append((w["kind"], why, mu_now(L) > 0))
                     if EST == "model" and (cusum > 2 * s_hat or decline):
                         L.ps = getattr(L, "ps", 1.0) * DOUBT   # the position may have changed: trust the first reading less
+                    if engine == "orchestra" and STOP2 and len(seg) >= 3 and np.mean(seg) < 0:
+                        L.fails = getattr(L, "fails", 0) + 1
+                        if L.fails >= 2:
+                            L.ban, L.fails = t + BAN, 0      # two failed attempts: leave this line for a while
+                            nban += 1
                     if engine == "orchestra":
                         play = None
                         if WAKE and (cusum > 2 * s_hat or decline):
@@ -301,6 +374,8 @@ def run(engine, w, seed, T):
                 L.last = None
             if step > 0 and EST == "bayes":
                 L.sw, L.sn = 0.0, 0.0
+            if step > 0:
+                L.nb, L.rsum, L.stage, L.fails, L.ban, L.probes = 0, 0.0, 0, 0, -1, 0
             if step > 0 and EST == "model" and hasattr(L, "mw"):
                 L.mw += step * L.mn       # the rule moved by a known step: old results, moved with it
             tries["slide"].append(step)
@@ -311,6 +386,7 @@ def run(engine, w, seed, T):
             L.mu, L.read0, L.last, L.k, L.wear = m, rd(m), None, 0, 0.0
             L.sw, L.sn = 0.0, 0.0
             L.mw, L.mn, L.wh, L.ps = 0.0, 0.0, 0.0, 1.0
+            L.nb, L.rsum, L.stage, L.fails, L.ban, L.probes = 0, 0.0, 0, 0, -1, 0
             L.orig = None     # a flipped line is drawn with twice the spread: kept out of the world's spread (its reading is in tries["flip"])
             tries["flip"].append(L.read0)
         for L in lines:
@@ -319,7 +395,7 @@ def run(engine, w, seed, T):
                 if hasattr(L, "wh"):
                     L.wh *= 1 - REC_HAT
         low = min(low, lw); peak = max(peak, lw)
-    return dict(g=lw / T * 100, ruin=low < np.log(0.5), spent=spent * 100, modes=jobs)
+    return dict(g=lw / T * 100, ruin=low < np.log(0.5), spent=spent * 100, modes=jobs, bans=nban, races=nrace)
 
 
 def main():
