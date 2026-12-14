@@ -1,0 +1,276 @@
+#!/usr/bin/env python3
+"""SPIKE: an orchestrator that runs ALB's parts side by side, each with its own role.
+
+Same world as conductor.py (types rich / hidden / slide / futile / both, wear and recovery,
+position shifts, search / slide / flip). One change to the rules, the same for every engine:
+each period there are two resources, used at the same time
+  - capital: a stake on one line (half Kelly on its reading), or cash
+  - one work action: search, slide a line, flip a line (not the line being played), or none
+So money can stay on the best line while another line is being developed.
+
+Engines:
+  nothing   - cash, no work
+  base      - capital only (betting parts, rest early, signals)
+  all-in    - capital on the best reading; the work action with the largest estimated value
+              each period (no orchestration: the theme can change every period)
+  conductor - conductor.py's serial conductor: one movement at a time, so while it explores
+              it does not bet, and while it bets it does not work (uses one resource a period)
+  orchestra - the orchestrator. Roles run at the same time:
+                player    - capital on the best line; moves only with hysteresis
+                developer - one theme line, slid until it beats the player's line or the plan
+                            stops paying (kept for the whole job: no switching every period)
+                scout     - searches while finding pays
+                renewer   - flips a dead line (not the one being played)
+              Each period it gives the work action to the role whose job is worth most,
+              keeps a job until it ends (commitment), gives each job a budget, and after a
+              fruitless job lets the work slot rest with doubling back-off (one cheap probe
+              every H periods), so a futile world costs little.
+Variants tried on seed 71 (module switches, off in the final run): SHRINK (stake on the reading
+minus its standard error), ROT (rotate between developed lines to rest them), EST="bayes" (first
+reading as prior + discounted results), RISK (cut stakes in drawdown). None helped; see v0.2 §7.1.
+Usage: python3 orchestra.py [worlds] [periods] [seed]
+"""
+import sys
+
+import numpy as np
+
+from conductor import (BUDGET, CF, CR, CS, D, DW, E_IN, E_OUT, H, IDLE, KINDS, REC_GUESS, W,
+                       Line, draw_world, g)
+from conductor import run as run_serial
+
+SWITCH = 0.002    # player moves to another line only if its reading is this much better
+TRACE = None
+SHRINK = 0.0      # stake on the reading minus SHRINK standard errors (uncertainty in the reading)
+ROT_GAP = 0.004
+ROT = None        # orchestra: after ROT periods on one line, rotate to a rested line that reads nearly as well
+EST = "runs"      # reading: 'runs' = conductor.py's (last half of the latest run), 'bayes' = see below
+DECAY = 0.98      # bayes: weight of a past result falls by this factor each period (wear, recovery, shifts)
+RISK = False      # orchestra: risk officer, stake x 1 / 0.5 / 0.25 as the drawdown passes 10% / 20%
+WAKE = True       # orchestra: a surprise or decline signal (the position may have changed) ends the rest
+
+
+def run(engine, w, seed, T):
+    if engine == "conductor":
+        return run_serial("conductor", w, seed, T)
+    rng = np.random.default_rng(seed)
+    wr = np.random.default_rng(seed + 7)
+    rd = lambda mu: mu + 0.004 * wr.standard_normal()
+    lines = [Line(m, rd(m)) for m in w["vis"]]
+    lw, low, spent, peak = 0.0, 0.0, 0.0, 0.0
+    cur, seg, rs = None, [], []
+    stuck, cool, cusum, expect = 0, W, 0.0, None
+    tries = dict(search=[], slide=[], flip=[])
+    s_hat, sq, ns = 0.03, 0.0, 0
+    play = None                                    # orchestra: the player's line
+    job, theme, jb, e0, since = None, None, 0.0, None, 0
+    rest_until, rest_wait, jobs = 0, 2 * H, 0
+
+    def mu_now(L):
+        return L.mu - 0.01 * (1 - np.exp(-L.wear / w["tau"]))
+
+    def est(L, t):
+        if EST == "bayes":
+            # the first reading (sd 0.004) is the prior; the line's own results since its rule
+            # last changed are the evidence, discounted with age so that wear, rest and shifts show
+            if not hasattr(L, "sw"):
+                L.sw, L.sn, L.tu = 0.0, 0.0, t
+            f = DECAY ** (t - L.tu); L.sw *= f; L.sn *= f; L.tu = t
+            a, b = 1 / 0.004 ** 2, L.sn / s_hat ** 2
+            return (L.read0 * a + (L.sw / L.sn if L.sn > 0 else 0.0) * b) / (a + b)
+        if L.last is None:
+            return L.read0
+        return L.last + (L.read0 - L.last) * (1 - np.exp(-REC_GUESS * (t - L.t_last)))
+
+    def close(t):
+        nonlocal seg
+        if cur is not None and len(seg) >= 3:
+            h = max(len(seg) // 2, 1)
+            cur.last, cur.t_last = float(np.mean(seg[h:])), t
+        seg = []
+
+    for t in range(T):
+        if rng.random() < w["shift"]:
+            for L in lines:
+                L.mu = 0.5 * L.mu + 0.5 * wr.normal(w["hid_mu"] + 0.004, w["hid_sd"] + 0.004)
+        if engine == "nothing":
+            lw += np.log(1 - IDLE); continue
+        if EST == "bayes":
+            ests = [est(L, t) for L in lines]
+        else:
+            ests = [est(L, t) if L is not cur else (np.mean(seg[-W:]) * len(seg[-W:]) + est(L, t) * 4) / (len(seg[-W:]) + 4)
+                    for L in lines]
+        bi = int(np.argmax(ests))
+        # --- capital (player)
+        if engine == "orchestra":
+            if play is None or play not in lines or ests[bi] > ests[lines.index(play)] + SWITCH:
+                play = lines[bi]
+            elif ROT and play is cur and len(seg) >= ROT:
+                ep = ests[lines.index(play)]
+                alt = [j for j in range(len(lines)) if lines[j] is not play and ests[j] >= max(ep - ROT_GAP, E_IN)]
+                if alt:
+                    play = lines[max(alt, key=lambda j: ests[j])]
+            pi = lines.index(play)
+        else:
+            pi = bi
+        e = ests[pi]
+        left = T - t
+        g_now = g(e, s_hat)
+
+        # --- value of each work job (capital stays on the player's line, so no forgone bet)
+        def v_new(move):
+            seen = [L.read0 for L in lines] + [x for x in tries["search"] + tries["flip"] if x > -0.5]
+            m, sd = np.mean(seen), max(np.std(seen), 0.002) * (2 if move == "flip" else 1)
+            thr = e + 0.002
+            zz = (thr - m) / sd
+            p = 0.5 * float(np.exp(-0.5 * zz * zz) / (1 + abs(zz))) if zz > 0 else 0.5
+            if move == "search":
+                tr = tries["search"]
+                p *= (sum(1 for x in tr if x > -0.5) + 1) / (len(tr) + 2)
+            G = g(max(m + sd, thr + 0.002), s_hat) - g_now
+            return p * max(G, 0) * left - (CS if move == "search" else CF)
+
+        def v_slide(j):
+            hist = tries["slide"]
+            ok = [x for x in hist if x > 0]
+            p = (len(ok) + 0.5) / (len(hist) + 1)
+            step = np.mean(ok[-5:]) if ok else 0.002
+            e_j = ests[j]
+            goal = max(e + SWITCH, E_IN) if j != pi else e + 0.002
+            n = int(min(25, max(1, np.ceil((goal - e_j) / max(p * step, 1e-5)))))
+            return (g(e_j + n * p * step, s_hat) - g_now) * max(left - n, 0) - n * CR
+
+        def dead():                                  # the worst line that is not being played
+            c = [j for j in range(len(lines)) if j != pi]
+            return min(c, key=lambda j: ests[j]) if c else None
+
+        work, wj = None, None
+        if engine == "all-in":
+            opts = [("search", None, v_new("search"))]
+            opts += [("slide", j, v_slide(j)) for j in range(len(lines))]
+            dj = dead()
+            if dj is not None:
+                opts.append(("flip", dj, v_new("flip")))
+            m = max(opts, key=lambda z: z[2])
+            if m[2] > 0:
+                work, wj = m[0], m[1]
+        elif engine == "orchestra":
+            since += 1
+            if job is not None:                      # is the job over?
+                tv = ests[lines.index(theme)] if (theme is not None and theme in lines) else None
+                done = (job == "slide" and (tv is None or tv > e + SWITCH or (theme is play and tv > E_IN + 0.004)))
+                pays = (v_slide(lines.index(theme)) > 0) if job == "slide" and theme in lines else (v_new(job) > 0)
+                if done or jb <= 0 or (since >= DW and not pays):
+                    fruitless = e <= e0 + 0.001
+                    rest_wait = rest_wait * 2 if fruitless else 2 * H
+                    if fruitless:
+                        rest_until = t + rest_wait
+                    job, theme = None, None
+            if job is None and t >= rest_until:      # hand out the next job
+                cands = [("search", None, v_new("search"))]
+                cands += [("slide", lines[j], v_slide(j)) for j in range(len(lines))]
+                dj = dead()
+                if dj is not None:
+                    cands.append(("flip", None, v_new("flip")))
+                m = max(cands, key=lambda z: z[2])
+                if m[2] > 0:
+                    job, theme, jb, e0, since, jobs = m[0], m[1], BUDGET, e, 0, jobs + 1
+            if job is not None:
+                work = job
+                wj = lines.index(theme) if job == "slide" else (dead() if job == "flip" else None)
+                if job == "flip" and wj is None:
+                    work = None
+            elif t % H == 0:
+                work = "search"                      # resting: one cheap probe
+        if TRACE is not None:
+            TRACE.append((t, work, wj, round(e,4), round(lines[pi].mu,4), [round(L.mu,4) for L in lines][:6], [round(x,4) for x in ests][:6]))
+        # --- carry out capital
+        if engine in ("base", "all-in", "orchestra") and e > 0:
+            L = lines[pi]
+            if L is not cur:
+                close(t); cur = L; stuck, cool, cusum, expect = 0, W, 0.0, e
+            n_eff = len(seg[-W:]) + 4
+            e_bet = e - SHRINK * s_hat / np.sqrt(n_eff)
+            x = float(np.clip(0.5 * e_bet / s_hat ** 2, 0.0, 1.0))
+            if engine == "orchestra" and RISK:
+                dd = peak - lw
+                x *= 1.0 if dd < np.log(1 / 0.9) else (0.5 if dd < np.log(1 / 0.8) else 0.25)
+            r = mu_now(L) + w["sig"] * rng.standard_normal()
+            L.wear += 1
+            lw += np.log(max(1 + x * r - (1 - x) * IDLE, 1e-9))
+            seg.append(r); rs.append(r)
+            if EST == "bayes":
+                est(L, t); L.sw += r; L.sn += 1
+            ns += 1; sq += r * r
+            s_hat = float(np.sqrt(max(sq / ns - (np.mean(rs[-50:]) ** 2), 1e-4))) if ns > 10 else s_hat
+            cool -= 1
+            cusum = max(0.0, cusum + (expect - r) - 0.5 * s_hat / np.sqrt(W))
+            if cool <= 0:
+                cool = W // D
+                stuck = stuck + 1 if np.sum(seg[-W:]) <= 0 else 0
+                h = len(seg) // 2
+                decline = len(seg) >= W and np.mean(seg[:h]) - np.mean(seg[h:]) > 1.5 * s_hat / np.sqrt(h)
+                if stuck >= D or cusum > 2 * s_hat or decline:
+                    if engine == "orchestra":
+                        play = None
+                        if WAKE and (cusum > 2 * s_hat or decline):
+                            rest_until, rest_wait = t, 2 * H
+                    close(t); cur = None; cusum = 0.0
+        else:
+            lw += np.log(1 - IDLE)
+        # --- carry out work
+        if work == "search":
+            lw += np.log(1 - CS); spent += CS; jb -= CS
+            if wr.random() < w["q"]:
+                m = wr.normal(w["hid_mu"], w["hid_sd"]); L = Line(m, rd(m)); lines.append(L)
+                tries["search"].append(L.read0)
+            else:
+                tries["search"].append(-1.0)
+        elif work == "slide":
+            lw += np.log(1 - CR); spent += CR; jb -= CR
+            L = lines[wj]
+            step = w["d0"] * 0.85 ** L.k if wr.random() < w["ps"] else 0.0
+            L.mu += step; L.k += 1; L.read0 += step
+            if step > 0 and L is not cur:
+                L.last = None
+            if step > 0 and EST == "bayes":
+                L.sw, L.sn = 0.0, 0.0
+            tries["slide"].append(step)
+        elif work == "flip":
+            lw += np.log(1 - CF); spent += CF; jb -= CF
+            L = lines[wj]
+            m = wr.normal(w["hid_mu"], 2 * w["hid_sd"])
+            L.mu, L.read0, L.last, L.k, L.wear = m, rd(m), None, 0, 0.0
+            L.sw, L.sn = 0.0, 0.0
+            tries["flip"].append(L.read0)
+        for L in lines:
+            if L is not (lines[pi] if e > 0 else None):
+                L.wear *= 1 - w["rec"]
+        low = min(low, lw); peak = max(peak, lw)
+    return dict(g=lw / T * 100, ruin=low < np.log(0.5), spent=spent * 100, modes=jobs)
+
+
+def main():
+    nw = int(sys.argv[1]) if len(sys.argv) > 1 else 500
+    T = int(sys.argv[2]) if len(sys.argv) > 2 else 400
+    seed = int(sys.argv[3]) if len(sys.argv) > 3 else 71
+    rng = np.random.default_rng(seed)
+    worlds = [draw_world(rng, KINDS[int(rng.integers(len(KINDS)))]) for _ in range(nw)]
+    engines = ["nothing", "base", "all-in", "conductor", "orchestra"]
+    res = {e: [run(e, w, seed * 100000 + i, T) for i, w in enumerate(worlds)] for e in engines}
+    kinds = np.array([w["kind"] for w in worlds])
+    print(f"worlds={nw}, periods={T}, seed={seed}; growth per period x100 "
+          f"(capital and one work action per period; conductor = serial, one or the other)")
+    print(f"{'engine':10s} {'median':>8s} {'share>0':>8s} {'worst 5%':>9s} {'ruin':>6s} {'cost %':>7s} "
+          + " ".join(f"{k:>8s}" for k in KINDS))
+    for e in engines:
+        gg = np.array([o["g"] for o in res[e]])
+        print(f"{e:10s} {np.median(gg):+8.4f} {np.mean(gg > 0):8.2f} {np.percentile(gg, 5):+9.4f} "
+              f"{np.mean([o['ruin'] for o in res[e]]):6.3f} {np.median([o['spent'] for o in res[e]]):7.2f} "
+              + " ".join(f"{np.median(gg[kinds == k]):+8.4f}" for k in KINDS))
+    a = np.array([o["g"] for o in res["all-in"]]); c = np.array([o["g"] for o in res["orchestra"]])
+    print(f"orchestra beats all-in in {np.mean(c > a + 1e-12):.2f} of worlds; "
+          f"jobs per run (median) {np.median([o['modes'] for o in res['orchestra']]):.0f}")
+
+
+if __name__ == "__main__":
+    main()
