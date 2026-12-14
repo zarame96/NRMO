@@ -28,6 +28,10 @@ Engines:
 Variants tried on seed 71 (module switches, off in the final run): SHRINK (stake on the reading
 minus its standard error), ROT (rotate between developed lines to rest them), EST="bayes" (first
 reading as prior + discounted results), RISK (cut stakes in drawdown). None helped; see v0.2 §7.1.
+Reading work (v0.2 §7.2, compared by read_eval.py): READ="sprt", REF, DECLINE, WE/KP (stop signals),
+PLANFIX (keep growing the line in play), SEENFIX (value search/flip from first readings),
+EST="model" with DOUBT (wear-aware reading), XCAP, DD_WORK (no new work in drawdown),
+EST="oracle" (true edges: the ceiling, diagnostic only). TRACE / STATS are diagnostics.
 Usage: python3 orchestra.py [worlds] [periods] [seed]
 """
 import sys
@@ -40,11 +44,26 @@ from conductor import run as run_serial
 
 SWITCH = 0.002    # player moves to another line only if its reading is this much better
 TRACE = None
+READ = "signals"    # 'signals' = conductor.py's stop signals (stagnation / surprise vs first reading / decline);
+                  # 'sprt' = one evidence test: has the line at least a small edge (E_IN) or none? (see v0.2 §7.2)
+H_STOP = 6.0      # sprt: stop when the log evidence for "no edge" over "edge E_IN" passes this
+WE, KP = W, 4      # sprt: the reading of the line in play uses its last WE results, with the first reading worth KP results
+REF = "entry"     # signals: surprise measured against the first reading at entry ('entry') or at most E_IN ('floor')
+DECLINE = True    # signals: the decline signal on or off
+A_W, TAU_HAT, REC_HAT = 0.01, 60.0, 0.025   # model reading: the shape of wear (4.9) with average speeds; the
+                                            # engine does not know each world's own speeds
+DOUBT = 0.2       # model reading: on a surprise or decline signal, the first reading's weight is multiplied by this
+DD_WORK = 1.0     # orchestra: no new work job while capital is down more than this from its peak
+XCAP = 1.0        # orchestra: the largest share of capital on one line
+SEENFIX = True    # orchestra/all-in: value search and flip from first readings, not from grown lines
+PLANFIX = True    # orchestra: keep growing a line that became the one in play until it reaches +E_IN
+STATS = None      # diagnostics: stops by signal, and whether the line truly still had an edge
 SHRINK = 0.0      # stake on the reading minus SHRINK standard errors (uncertainty in the reading)
 ROT_GAP = 0.004
 ROT = None        # orchestra: after ROT periods on one line, rotate to a rested line that reads nearly as well
-EST = "runs"      # reading: 'runs' = conductor.py's (last half of the latest run), 'bayes' = see below
-DECAY = 0.98      # bayes: weight of a past result falls by this factor each period (wear, recovery, shifts)
+EST = "runs"      # reading: 'runs' = conductor.py's (last half of the latest run); 'bayes' = first reading as prior +
+                  # discounted results; 'model' = the same with the engine's own wear estimate (v0.2 §7.2); 'oracle' = diagnostic
+DECAY = 0.995     # bayes: weight of a past result falls by this factor each period (wear, recovery, shifts)
 RISK = False      # orchestra: risk officer, stake x 1 / 0.5 / 0.25 as the drawdown passes 10% / 20%
 WAKE = True       # orchestra: a surprise or decline signal (the position may have changed) ends the rest
 
@@ -56,6 +75,8 @@ def run(engine, w, seed, T):
     wr = np.random.default_rng(seed + 7)
     rd = lambda mu: mu + 0.004 * wr.standard_normal()
     lines = [Line(m, rd(m)) for m in w["vis"]]
+    for L in lines:
+        L.orig = L.read0
     lw, low, spent, peak = 0.0, 0.0, 0.0, 0.0
     cur, seg, rs = None, [], []
     stuck, cool, cusum, expect = 0, W, 0.0, None
@@ -67,6 +88,18 @@ def run(engine, w, seed, T):
 
     def mu_now(L):
         return L.mu - 0.01 * (1 - np.exp(-L.wear / w["tau"]))
+
+    def pen(L):
+        return A_W * (1 - np.exp(-L.wh / TAU_HAT))
+
+    def est_model(L, t):
+        # the line's own strength = first reading (prior, sd 0.004) + its results with the engine's own
+        # estimate of wear added back, discounted with age (shifts); then subtract the wear it carries now
+        if not hasattr(L, "mw"):
+            L.mw, L.mn, L.wh, L.tu = 0.0, 0.0, 0.0, t
+        f = DECAY ** (t - L.tu); L.mw *= f; L.mn *= f; L.tu = t
+        p0 = (s_hat / 0.004) ** 2 * getattr(L, "ps", 1.0)
+        return (L.read0 * p0 + L.mw) / (p0 + L.mn) - pen(L)
 
     def est(L, t):
         if EST == "bayes":
@@ -84,7 +117,7 @@ def run(engine, w, seed, T):
     def close(t):
         nonlocal seg
         if cur is not None and len(seg) >= 3:
-            h = max(len(seg) // 2, 1)
+            h = max(len(seg) // 2, 1) if READ != "sprt" else max(len(seg) - WE, 0)
             cur.last, cur.t_last = float(np.mean(seg[h:])), t
         seg = []
 
@@ -94,8 +127,15 @@ def run(engine, w, seed, T):
                 L.mu = 0.5 * L.mu + 0.5 * wr.normal(w["hid_mu"] + 0.004, w["hid_sd"] + 0.004)
         if engine == "nothing":
             lw += np.log(1 - IDLE); continue
-        if EST == "bayes":
+        if EST == "oracle":
+            ests = [mu_now(L) for L in lines]     # diagnostic only: the true edge, wear included
+        elif EST == "model":
+            ests = [est_model(L, t) for L in lines]
+        elif EST == "bayes":
             ests = [est(L, t) for L in lines]
+        elif READ == "sprt" or WE != W:
+            ests = [est(L, t) if L is not cur else (np.sum(seg[-WE:]) + est(L, t) * KP) / (len(seg[-WE:]) + KP)
+                    for L in lines]
         else:
             ests = [est(L, t) if L is not cur else (np.mean(seg[-W:]) * len(seg[-W:]) + est(L, t) * 4) / (len(seg[-W:]) + 4)
                     for L in lines]
@@ -118,7 +158,10 @@ def run(engine, w, seed, T):
 
         # --- value of each work job (capital stays on the player's line, so no forgone bet)
         def v_new(move):
-            seen = [L.read0 for L in lines] + [x for x in tries["search"] + tries["flip"] if x > -0.5]
+            if SEENFIX:   # the world's spread from first readings only, not from lines grown by sliding
+                seen = [L.orig for L in lines if L.orig is not None] + [x for x in tries["search"] + tries["flip"] if x > -0.5]
+            else:
+                seen = [L.read0 for L in lines] + [x for x in tries["search"] + tries["flip"] if x > -0.5]
             m, sd = np.mean(seen), max(np.std(seen), 0.002) * (2 if move == "flip" else 1)
             thr = e + 0.002
             zz = (thr - m) / sd
@@ -135,7 +178,10 @@ def run(engine, w, seed, T):
             p = (len(ok) + 0.5) / (len(hist) + 1)
             step = np.mean(ok[-5:]) if ok else 0.002
             e_j = ests[j]
-            goal = max(e + SWITCH, E_IN) if j != pi else e + 0.002
+            if PLANFIX:
+                goal = max(e + SWITCH, E_IN) if j != pi else max(e + 0.002, E_IN)   # the line in play is grown to +E_IN too
+            else:
+                goal = max(e + SWITCH, E_IN) if j != pi else e + 0.002
             n = int(min(25, max(1, np.ceil((goal - e_j) / max(p * step, 1e-5)))))
             return (g(e_j + n * p * step, s_hat) - g_now) * max(left - n, 0) - n * CR
 
@@ -157,7 +203,8 @@ def run(engine, w, seed, T):
             since += 1
             if job is not None:                      # is the job over?
                 tv = ests[lines.index(theme)] if (theme is not None and theme in lines) else None
-                done = (job == "slide" and (tv is None or tv > e + SWITCH or (theme is play and tv > E_IN + 0.004)))
+                done = (job == "slide" and (tv is None or (theme is play and tv > E_IN + 0.004)
+                                             or (theme is not play and tv > (max(e + SWITCH, E_IN) if PLANFIX else e + SWITCH))))
                 pays = (v_slide(lines.index(theme)) > 0) if job == "slide" and theme in lines else (v_new(job) > 0)
                 if done or jb <= 0 or (since >= DW and not pays):
                     fruitless = e <= e0 + 0.001
@@ -165,7 +212,7 @@ def run(engine, w, seed, T):
                     if fruitless:
                         rest_until = t + rest_wait
                     job, theme = None, None
-            if job is None and t >= rest_until:      # hand out the next job
+            if job is None and t >= rest_until and (DD_WORK >= 1 or (peak - lw) < np.log(1 / (1 - DD_WORK))):   # hand out the next job
                 cands = [("search", None, v_new("search"))]
                 cands += [("slide", lines[j], v_slide(j)) for j in range(len(lines))]
                 dj = dead()
@@ -190,7 +237,7 @@ def run(engine, w, seed, T):
                 close(t); cur = L; stuck, cool, cusum, expect = 0, W, 0.0, e
             n_eff = len(seg[-W:]) + 4
             e_bet = e - SHRINK * s_hat / np.sqrt(n_eff)
-            x = float(np.clip(0.5 * e_bet / s_hat ** 2, 0.0, 1.0))
+            x = float(np.clip(0.5 * e_bet / s_hat ** 2, 0.0, XCAP if engine == "orchestra" else 1.0))
             if engine == "orchestra" and RISK:
                 dd = peak - lw
                 x *= 1.0 if dd < np.log(1 / 0.9) else (0.5 if dd < np.log(1 / 0.8) else 0.25)
@@ -200,16 +247,36 @@ def run(engine, w, seed, T):
             seg.append(r); rs.append(r)
             if EST == "bayes":
                 est(L, t); L.sw += r; L.sn += 1
+            if EST == "model":
+                est_model(L, t); L.mw += r + pen(L); L.mn += 1; L.wh += 1
             ns += 1; sq += r * r
             s_hat = float(np.sqrt(max(sq / ns - (np.mean(rs[-50:]) ** 2), 1e-4))) if ns > 10 else s_hat
             cool -= 1
-            cusum = max(0.0, cusum + (expect - r) - 0.5 * s_hat / np.sqrt(W))
-            if cool <= 0:
+            if READ != "sprt":
+                ref = expect if REF == "entry" else min(expect, E_IN)
+                cusum = max(0.0, cusum + (ref - r) - 0.5 * s_hat / np.sqrt(W))
+            if READ == "sprt":
+                d0 = E_IN
+                cusum = max(0.0, cusum + d0 / s_hat ** 2 * (d0 / 2 - r))
+                if cusum > H_STOP:
+                    if STATS is not None:
+                        STATS.append((w["kind"], "sprt", mu_now(L) > 0))
+                    if engine == "orchestra":
+                        play = None
+                        if WAKE:
+                            rest_until, rest_wait = t, 2 * H
+                    close(t); cur = None; cusum = 0.0
+            elif cool <= 0:
                 cool = W // D
                 stuck = stuck + 1 if np.sum(seg[-W:]) <= 0 else 0
                 h = len(seg) // 2
-                decline = len(seg) >= W and np.mean(seg[:h]) - np.mean(seg[h:]) > 1.5 * s_hat / np.sqrt(h)
+                decline = DECLINE and len(seg) >= W and np.mean(seg[:h]) - np.mean(seg[h:]) > 1.5 * s_hat / np.sqrt(h)
                 if stuck >= D or cusum > 2 * s_hat or decline:
+                    if STATS is not None:
+                        why = "stuck" if stuck >= D else ("surprise" if cusum > 2 * s_hat else "decline")
+                        STATS.append((w["kind"], why, mu_now(L) > 0))
+                    if EST == "model" and (cusum > 2 * s_hat or decline):
+                        L.ps = getattr(L, "ps", 1.0) * DOUBT   # the position may have changed: trust the first reading less
                     if engine == "orchestra":
                         play = None
                         if WAKE and (cusum > 2 * s_hat or decline):
@@ -221,7 +288,7 @@ def run(engine, w, seed, T):
         if work == "search":
             lw += np.log(1 - CS); spent += CS; jb -= CS
             if wr.random() < w["q"]:
-                m = wr.normal(w["hid_mu"], w["hid_sd"]); L = Line(m, rd(m)); lines.append(L)
+                m = wr.normal(w["hid_mu"], w["hid_sd"]); L = Line(m, rd(m)); L.orig = L.read0; lines.append(L)
                 tries["search"].append(L.read0)
             else:
                 tries["search"].append(-1.0)
@@ -234,6 +301,8 @@ def run(engine, w, seed, T):
                 L.last = None
             if step > 0 and EST == "bayes":
                 L.sw, L.sn = 0.0, 0.0
+            if step > 0 and EST == "model" and hasattr(L, "mw"):
+                L.mw += step * L.mn       # the rule moved by a known step: old results, moved with it
             tries["slide"].append(step)
         elif work == "flip":
             lw += np.log(1 - CF); spent += CF; jb -= CF
@@ -241,10 +310,14 @@ def run(engine, w, seed, T):
             m = wr.normal(w["hid_mu"], 2 * w["hid_sd"])
             L.mu, L.read0, L.last, L.k, L.wear = m, rd(m), None, 0, 0.0
             L.sw, L.sn = 0.0, 0.0
+            L.mw, L.mn, L.wh, L.ps = 0.0, 0.0, 0.0, 1.0
+            L.orig = None     # a flipped line is drawn with twice the spread: kept out of the world's spread (its reading is in tries["flip"])
             tries["flip"].append(L.read0)
         for L in lines:
             if L is not (lines[pi] if e > 0 else None):
                 L.wear *= 1 - w["rec"]
+                if hasattr(L, "wh"):
+                    L.wh *= 1 - REC_HAT
         low = min(low, lw); peak = max(peak, lw)
     return dict(g=lw / T * 100, ruin=low < np.log(0.5), spent=spent * 100, modes=jobs)
 
