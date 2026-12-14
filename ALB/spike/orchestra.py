@@ -84,6 +84,24 @@ EST = "runs"      # reading: 'runs' = conductor.py's (last half of the latest ru
 DECAY = 0.995     # bayes: weight of a past result falls by this factor each period (wear, recovery, shifts)
 RISK = False      # orchestra: risk officer, stake x 1 / 0.5 / 0.25 as the drawdown passes 10% / 20%
 WAKE = True       # orchestra: a surprise or decline signal (the position may have changed) ends the rest
+# --- attack elements of the peripheral mechanisms (v0.2 §7.5); all off by default
+FACE = False      # P1 near-success (sociable FailureFace): a surprise/decline stop while the recent mean is still above
+FACE_K, FACE_MAX = 0.0, 2   #    -FACE_K standard errors is a near miss: re-anchor and keep playing (at most FACE_MAX per entry)
+VENTURE = False   # P2 VENTURE mode gate: the attack parts (②⑬⑩) act only with drawdown < VEN_DD and capital above the start
+VEN_DD = 0.05
+OVERREST = False  # P3 recovery-dominance penalty: with capital up OR_G or more and no drawdown, the rest does not lengthen
+OR_G = 0.10
+CTXW = False      # P4 context weights of job values: no drawdown and gains -> upside 1.5 / cost 1.0; drawdown > 10% -> 0.8 / 1.5
+META = False      # P5 MetaEngine: switch between calm (B) and attack (B + ②⑬) by mean growth over the last META_N periods
+META_N = 50       #    in each mode, at most once every META_N periods
+WINDOW = False    # P6 offensive window (OODA H5): the attack parts act only when share of lines read > 0 x (1 - dd / 50%) >= WIN_TH
+WIN_TH = 0.3
+ABIAS = False     # P9 ActiveBias: after ABIAS_PTH periods with no job, job values get + ABIAS_B x (count - ABIAS_PTH + 1) x CS
+ABIAS_PTH, ABIAS_B = 3, 0.15
+REPEAT = False    # P10 CyclicFeedback: the last fruitful job's kind gets + REP_B x its cost
+REP_B = 0.5
+GAPBOOST = False  # P11 oracle-gap drift boost: GAP_N losing periods in a row while betting end the rest
+GAP_N = 10
 
 
 def run(engine, w, seed, T):
@@ -106,6 +124,8 @@ def run(engine, w, seed, T):
     ts_rng = np.random.default_rng(seed + 11)
     probe_left, idle = 0, 0
     nban, nrace = 0, 0
+    nface, nmeta, ngap, poor, nojob, last_ok = 0, 0, 0, 0, 0, None
+    meta_mode, meta_t, meta_hist = "calm", 0, dict(calm=[], attack=[])
 
     def mu_now(L):
         return L.mu - 0.01 * (1 - np.exp(-L.wear / w["tau"]))
@@ -182,6 +202,17 @@ def run(engine, w, seed, T):
         e = ests[pi]
         left = T - t
         g_now = g(e, s_hat)
+        lw0, dd = lw, peak - lw
+        gate = ((not VENTURE or (dd < np.log(1 / (1 - VEN_DD)) and lw >= 0.0))
+                and (not WINDOW or np.mean([x > 0 for x in ests]) * max(0.0, 1 - dd / np.log(2)) >= WIN_TH)
+                and (not META or meta_mode == "attack"))
+        small_on, exp_on, pas_on = (SMALL or META) and gate, (EXPIRE or META) and gate, PASSIVE and gate
+        wu, wd = 1.0, 1.0
+        if engine == "orchestra" and CTXW:
+            if dd < np.log(1 / 0.95) and lw > 0:
+                wu, wd = 1.5, 1.0
+            elif dd > np.log(1 / 0.9):
+                wu, wd = 0.8, 1.5
 
         # --- value of each work job (capital stays on the player's line, so no forgone bet)
         def v_new(move):
@@ -198,7 +229,7 @@ def run(engine, w, seed, T):
                 hit = sum(1 for x in tr if x > -0.5)
                 p *= ts_rng.beta(hit + 1, len(tr) - hit + 1) if (TS and engine == "orchestra") else (hit + 1) / (len(tr) + 2)
             G = g(max(m + sd, thr + 0.002), s_hat) - g_now
-            return p * max(G, 0) * left - (CS if move == "search" else CF)
+            return wu * p * max(G, 0) * left - wd * (CS if move == "search" else CF)
 
         def v_slide(j):
             hist = tries["slide"]
@@ -211,7 +242,7 @@ def run(engine, w, seed, T):
             else:
                 goal = max(e + SWITCH, E_IN) if j != pi else e + 0.002
             n = int(min(25, max(1, np.ceil((goal - e_j) / max(p * step, 1e-5)))))
-            return (g(e_j + n * p * step, s_hat) - g_now) * max(left - n, 0) - n * CR
+            return wu * (g(e_j + n * p * step, s_hat) - g_now) * max(left - n, 0) - wd * n * CR
 
         def dead():                                  # the worst line that is not being played
             c = [j for j in range(len(lines)) if j != pi]
@@ -236,17 +267,20 @@ def run(engine, w, seed, T):
                 pays = (v_slide(lines.index(theme)) > 0) if job == "slide" and theme in lines else (v_new(job) > 0)
                 if done or jb <= 0 or (since >= DW and not pays):
                     fruitless = e <= e0 + 0.001
+                    last_ok = None if fruitless else job
                     rest_wait = rest_wait * 2 if fruitless else 2 * H
-                    if EXPIRE:
+                    if OVERREST and dd < np.log(1 / 0.95) and lw >= np.log(1 + OR_G):
+                        rest_wait = 2 * H            # doing well: resting longer is the passive side's risk
+                    if exp_on:
                         rest_wait = min(rest_wait, EXP)
                     if fruitless:
                         rest_until = t + rest_wait
                     job, theme = None, None
             if job is not None and not (SPEND_BASE >= 1 or spent < SPEND_BASE + SPEND_GAIN * max(0.0, np.exp(peak) - 1)):
                 job, theme = None, None              # the spending budget is used up
-            if EXPIRE and job is None and t == rest_until and rest_until > 0:
+            if exp_on and job is None and t == rest_until and rest_until > 0:
                 probe_left = PROBE_N                 # the hold expired: move up to a small probe
-            if PASSIVE and idle >= IDLE_MAX and (peak - lw) < np.log(1 / 0.9):
+            if pas_on and idle >= IDLE_MAX and (peak - lw) < np.log(1 / 0.9):
                 probe_left, rest_until, idle = PROBE_N, t, 0     # passive ruin: moving too little
             house_ok = SPEND_BASE >= 1 or spent < SPEND_BASE + SPEND_GAIN * max(0.0, np.exp(peak) - 1)
             if job is None and t >= rest_until and house_ok and (DD_WORK >= 1 or (peak - lw) < np.log(1 / (1 - DD_WORK))):   # hand out the next job
@@ -255,9 +289,15 @@ def run(engine, w, seed, T):
                 dj = dead()
                 if dj is not None:
                     cands.append(("flip", None, v_new("flip")))
+                cost = dict(search=CS, slide=CR, flip=CF)
+                if ABIAS and nojob >= ABIAS_PTH:       # moving too little: lift the active options
+                    cands = [(k, th, v + ABIAS_B * (nojob - ABIAS_PTH + 1) * CS) for k, th, v in cands]
+                if REPEAT and last_ok is not None:     # the kind of job that last paid off
+                    cands = [(k, th, v + (REP_B * cost[k] if k == last_ok else 0.0)) for k, th, v in cands]
                 m = max(cands, key=lambda z: z[2])
                 if m[2] > 0:
                     job, theme, jb, e0, since, jobs = m[0], m[1], BUDGET, e, 0, jobs + 1
+            nojob = 0 if job is not None else nojob + 1
             if job is not None:
                 work = job
                 wj = lines.index(theme) if job == "slide" else (dead() if job == "flip" else None)
@@ -274,7 +314,7 @@ def run(engine, w, seed, T):
             n_l = getattr(Lp, "nb", 0)          # results on this line since its rule last changed
             if probe_left > 0:
                 x_force = XP; probe_left -= 1
-            elif (SMALL and e > -SMALL_K * s_hat / np.sqrt(n_l + 4) and getattr(Lp, "ban", -1) < t
+            elif (small_on and e > -SMALL_K * s_hat / np.sqrt(n_l + 4) and getattr(Lp, "ban", -1) < t
                   and getattr(Lp, "probes", 0) < PROBE_MAX):
                 x_force = XP; Lp.probes = getattr(Lp, "probes", 0) + 1
         betting = engine in ("base", "all-in", "orchestra") and (e > 0 or x_force is not None)
@@ -284,6 +324,7 @@ def run(engine, w, seed, T):
             L = lines[pi]
             if L is not cur:
                 close(t); cur = L; stuck, cool, cusum, expect = 0, W, 0.0, e
+                L.faces = 0
             n_eff = len(seg[-W:]) + 4
             e_bet = e - SHRINK * s_hat / np.sqrt(n_eff)
             kf = 0.75 if (engine == "orchestra" and RACE and e > E_IN and (peak - lw) < np.log(1 / 0.95)) else 0.5
@@ -339,7 +380,17 @@ def run(engine, w, seed, T):
                 stuck = stuck + 1 if np.sum(seg[-W:]) <= 0 else 0
                 h = len(seg) // 2
                 decline = DECLINE and len(seg) >= W and np.mean(seg[:h]) - np.mean(seg[h:]) > 1.5 * s_hat / np.sqrt(h)
-                if stuck >= D or cusum > 2 * s_hat or decline:
+                if (FACE and engine == "orchestra" and stuck < D and (cusum > 2 * s_hat or decline)
+                        and np.mean(seg[-W:]) > -FACE_K * s_hat / np.sqrt(len(seg[-W:]))
+                        and getattr(L, "faces", 0) < FACE_MAX):
+                    # a near miss, not a failure: still winning, only less than first read -> re-anchor, keep playing
+                    L.faces = getattr(L, "faces", 0) + 1; nface += 1
+                    expect, cusum = float(np.mean(seg[-W:])), 0.0
+                    seg = seg[h:]
+                    decline = False
+                    if STATS is not None:
+                        STATS.append((w["kind"], "face", mu_now(L) > 0))
+                elif stuck >= D or cusum > 2 * s_hat or decline:
                     if STATS is not None:
                         why = "stuck" if stuck >= D else ("surprise" if cusum > 2 * s_hat else "decline")
                         STATS.append((w["kind"], why, mu_now(L) > 0))
@@ -394,8 +445,22 @@ def run(engine, w, seed, T):
                 L.wear *= 1 - w["rec"]
                 if hasattr(L, "wh"):
                     L.wh *= 1 - REC_HAT
+        if engine == "orchestra":
+            poor = poor + 1 if (betting and lw < lw0) else 0
+            if GAPBOOST and poor >= GAP_N and job is None and rest_until > t:
+                rest_until, rest_wait, poor = t + 1, 2 * H, 0     # losing streak: the world may have moved, go back to work
+                ngap += 1
+            if META:
+                meta_hist[meta_mode] = (meta_hist[meta_mode] + [lw - lw0])[-META_N:]
+                meta_t += 1
+                if meta_t >= META_N:
+                    other = "attack" if meta_mode == "calm" else "calm"
+                    if not meta_hist[other] or np.mean(meta_hist[other]) > np.mean(meta_hist[meta_mode]):
+                        meta_mode, nmeta = other, nmeta + 1
+                    meta_t = 0
         low = min(low, lw); peak = max(peak, lw)
-    return dict(g=lw / T * 100, ruin=low < np.log(0.5), spent=spent * 100, modes=jobs, bans=nban, races=nrace)
+    return dict(g=lw / T * 100, ruin=low < np.log(0.5), spent=spent * 100, modes=jobs, bans=nban, races=nrace,
+                faces=nface, metas=nmeta, gaps=ngap)
 
 
 def main():
