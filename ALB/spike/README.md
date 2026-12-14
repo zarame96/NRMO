@@ -16,6 +16,7 @@
 - `breakthrough.py` — 改善のない巡回は変える（D12）。停滞の検出（滞留時間つき）と、成功した道で次のやり方を選ぶ: `python3 breakthrough.py 300 400 [種]`
 - `realtime.py` — リアルタイムエンジン（定跡と最善、D13）。読み直しの契機を比べる。`SIZE=1` で賭け金を見込みに合わせる: `python3 realtime.py 300 400 [種]`
 - `multi.py` — 複数の定跡を同時に走らせる・すり減る前に休ませる: `python3 multi.py 300 400 [種]`
+- `alloc.py` — §6.1 複数の勝ち筋に資源を配る（集中 / 個別 / 全体を同時に）。境目の掃引: `python3 alloc.py 200 600 [種]`、`python3 alloc.py sweep 30 600 505`
 - `clues.py` — 萌芽の形以外の手がかり（長く見る、結果のつながり、文脈の札）: `python3 clues.py 60 240`
 
 StrongEngine は DecisionCompass のものを読み込む。`DC_ROOT` に DecisionCompass のチェックアウトを指定する。numpy が要る。
