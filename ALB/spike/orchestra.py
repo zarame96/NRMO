@@ -102,6 +102,11 @@ REPEAT = False    # P10 CyclicFeedback: the last fruitful job's kind gets + REP_
 REP_B = 0.5
 GAPBOOST = False  # P11 oracle-gap drift boost: GAP_N losing periods in a row while betting end the rest
 GAP_N = 10
+# --- evaluation (PR #37 review, v0.2 §7.6); off by default
+FIXRNG = False    # the outside world and the opponent are drawn the same way whatever the engine does: shifts, results
+                  #    and work outcomes come from their own streams, one fixed set of draws per period
+STRICT = False    # spending budgets check "spent so far + the next action's cost" before the action (not "spent < budget")
+FLIP_BUD = None   # a budget for re-draws (flips) alone: FLIP_BUD of capital + SPEND_GAIN of the gains; other work is free
 
 
 def run(engine, w, seed, T):
@@ -110,6 +115,8 @@ def run(engine, w, seed, T):
     rng = np.random.default_rng(seed)
     wr = np.random.default_rng(seed + 7)
     rd = lambda mu: mu + 0.004 * wr.standard_normal()
+    fx = [np.random.default_rng(seed + k) for k in (101, 102, 103)]   # FIXRNG: shifts / results / work
+    ev = None
     lines = [Line(m, rd(m)) for m in w["vis"]]
     for L in lines:
         L.orig = L.read0
@@ -126,6 +133,8 @@ def run(engine, w, seed, T):
     nban, nrace = 0, 0
     nface, nmeta, ngap, poor, nojob, last_ok = 0, 0, 0, 0, 0, None
     meta_mode, meta_t, meta_hist = "calm", 0, dict(calm=[], attack=[])
+    t_ruin, lw_ruin, nflip, sflip, flips_pre, spent_pre, t_disc, lw_disc = -1, 0.0, 0, 0.0, 0, 0.0, -1, 0.0
+    over = -1.0
 
     def mu_now(L):
         return L.mu - 0.01 * (1 - np.exp(-L.wear / w["tau"]))
@@ -163,9 +172,13 @@ def run(engine, w, seed, T):
         seg = []
 
     for t in range(T):
-        if rng.random() < w["shift"]:
-            for L in lines:
-                L.mu = 0.5 * L.mu + 0.5 * wr.normal(w["hid_mu"] + 0.004, w["hid_sd"] + 0.004)
+        if FIXRNG:
+            ev = dict(us=fx[0].random(), sh=fx[0].standard_normal(256), z=fx[1].standard_normal(),
+                      wu=fx[2].random(2), wn=fx[2].standard_normal(4))
+        if (ev["us"] if FIXRNG else rng.random()) < w["shift"]:
+            for i, L in enumerate(lines):
+                L.mu = 0.5 * L.mu + 0.5 * ((w["hid_mu"] + 0.004 + (w["hid_sd"] + 0.004) * ev["sh"][i % 256]) if FIXRNG
+                                           else wr.normal(w["hid_mu"] + 0.004, w["hid_sd"] + 0.004))
         if engine == "nothing":
             lw += np.log(1 - IDLE); continue
         if EST == "oracle":
@@ -276,20 +289,33 @@ def run(engine, w, seed, T):
                     if fruitless:
                         rest_until = t + rest_wait
                     job, theme = None, None
-            if job is not None and not (SPEND_BASE >= 1 or spent < SPEND_BASE + SPEND_GAIN * max(0.0, np.exp(peak) - 1)):
+            gains = max(0.0, np.exp(peak) - 1)
+            cost = dict(search=CS, slide=CR, flip=CF)
+
+            def afford(kind):                        # spending budgets (house money)
+                nxt = cost[kind] if STRICT else 0.0
+                ok = SPEND_BASE >= 1 or (spent + nxt < SPEND_BASE + SPEND_GAIN * gains if not STRICT
+                                         else spent + nxt <= SPEND_BASE + SPEND_GAIN * gains)
+                if FLIP_BUD is not None and kind == "flip":
+                    ok = ok and (sflip + nxt <= FLIP_BUD + SPEND_GAIN * gains if STRICT else sflip < FLIP_BUD + SPEND_GAIN * gains)
+                return ok
+            if job is not None and not afford(job):
                 job, theme = None, None              # the spending budget is used up
             if exp_on and job is None and t == rest_until and rest_until > 0:
                 probe_left = PROBE_N                 # the hold expired: move up to a small probe
             if pas_on and idle >= IDLE_MAX and (peak - lw) < np.log(1 / 0.9):
                 probe_left, rest_until, idle = PROBE_N, t, 0     # passive ruin: moving too little
-            house_ok = SPEND_BASE >= 1 or spent < SPEND_BASE + SPEND_GAIN * max(0.0, np.exp(peak) - 1)
+            house_ok = (SPEND_BASE >= 1 or spent < SPEND_BASE + SPEND_GAIN * gains) if not STRICT else afford("search")
             if job is None and t >= rest_until and house_ok and (DD_WORK >= 1 or (peak - lw) < np.log(1 / (1 - DD_WORK))):   # hand out the next job
                 cands = [("search", None, v_new("search"))]
                 cands += [("slide", lines[j], v_slide(j)) for j in range(len(lines))]
                 dj = dead()
                 if dj is not None:
                     cands.append(("flip", None, v_new("flip")))
-                cost = dict(search=CS, slide=CR, flip=CF)
+                if FLIP_BUD is not None or STRICT:
+                    cands = [c for c in cands if afford(c[0])]
+                if not cands:
+                    cands = [("search", None, -1.0)]
                 if ABIAS and nojob >= ABIAS_PTH:       # moving too little: lift the active options
                     cands = [(k, th, v + ABIAS_B * (nojob - ABIAS_PTH + 1) * CS) for k, th, v in cands]
                 if REPEAT and last_ok is not None:     # the kind of job that last paid off
@@ -303,7 +329,7 @@ def run(engine, w, seed, T):
                 wj = lines.index(theme) if job == "slide" else (dead() if job == "flip" else None)
                 if job == "flip" and wj is None:
                     work = None
-            elif t % H == 0:
+            elif t % H == 0 and (not STRICT or afford("search")):
                 work = "search"                      # resting: one cheap probe
         if TRACE is not None:
             TRACE.append((t, work, wj, round(e,4), round(lines[pi].mu,4), [round(L.mu,4) for L in lines][:6], [round(x,4) for x in ests][:6]))
@@ -349,7 +375,9 @@ def run(engine, w, seed, T):
             if engine == "orchestra" and RISK:
                 dd = peak - lw
                 x *= 1.0 if dd < np.log(1 / 0.9) else (0.5 if dd < np.log(1 / 0.8) else 0.25)
-            r = mu_now(L) + w["sig"] * rng.standard_normal()
+            r = mu_now(L) + w["sig"] * (ev["z"] if FIXRNG else rng.standard_normal())
+            if t_disc < 0 and mu_now(L) >= E_IN:
+                t_disc, lw_disc = t, lw
             L.wear += 1
             lw += np.log(max(1 + x * r - (1 - x) * IDLE, 1e-9))
             seg.append(r); rs.append(r)
@@ -411,15 +439,19 @@ def run(engine, w, seed, T):
         # --- carry out work
         if work == "search":
             lw += np.log(1 - CS); spent += CS; jb -= CS
-            if wr.random() < w["q"]:
-                m = wr.normal(w["hid_mu"], w["hid_sd"]); L = Line(m, rd(m)); L.orig = L.read0; lines.append(L)
+            if (ev["wu"][0] if FIXRNG else wr.random()) < w["q"]:
+                if FIXRNG:
+                    m = w["hid_mu"] + w["hid_sd"] * ev["wn"][0]; L = Line(m, m + 0.004 * ev["wn"][1])
+                else:
+                    m = wr.normal(w["hid_mu"], w["hid_sd"]); L = Line(m, rd(m))
+                L.orig = L.read0; lines.append(L)
                 tries["search"].append(L.read0)
             else:
                 tries["search"].append(-1.0)
         elif work == "slide":
             lw += np.log(1 - CR); spent += CR; jb -= CR
             L = lines[wj]
-            step = w["d0"] * 0.85 ** L.k if wr.random() < w["ps"] else 0.0
+            step = w["d0"] * 0.85 ** L.k if (ev["wu"][1] if FIXRNG else wr.random()) < w["ps"] else 0.0
             L.mu += step; L.k += 1; L.read0 += step
             if step > 0 and L is not cur:
                 L.last = None
@@ -433,8 +465,9 @@ def run(engine, w, seed, T):
         elif work == "flip":
             lw += np.log(1 - CF); spent += CF; jb -= CF
             L = lines[wj]
-            m = wr.normal(w["hid_mu"], 2 * w["hid_sd"])
-            L.mu, L.read0, L.last, L.k, L.wear = m, rd(m), None, 0, 0.0
+            m = w["hid_mu"] + 2 * w["hid_sd"] * ev["wn"][2] if FIXRNG else wr.normal(w["hid_mu"], 2 * w["hid_sd"])
+            L.mu, L.read0, L.last, L.k, L.wear = m, (m + 0.004 * ev["wn"][3] if FIXRNG else rd(m)), None, 0, 0.0
+            nflip += 1; sflip += CF
             L.sw, L.sn = 0.0, 0.0
             L.mw, L.mn, L.wh, L.ps = 0.0, 0.0, 0.0, 1.0
             L.nb, L.rsum, L.stage, L.fails, L.ban, L.probes = 0, 0.0, 0, 0, -1, 0
@@ -458,9 +491,18 @@ def run(engine, w, seed, T):
                     if not meta_hist[other] or np.mean(meta_hist[other]) > np.mean(meta_hist[meta_mode]):
                         meta_mode, nmeta = other, nmeta + 1
                     meta_t = 0
+        if engine == "orchestra" and SPEND_BASE < 1:
+            over = max(over, spent - (SPEND_BASE + SPEND_GAIN * max(0.0, np.exp(peak) - 1)))
+        if engine == "orchestra" and FLIP_BUD is not None:
+            over = max(over, sflip - (FLIP_BUD + SPEND_GAIN * max(0.0, np.exp(peak) - 1)))
         low = min(low, lw); peak = max(peak, lw)
+        if t_ruin < 0 and lw < np.log(0.5):          # absorbing ruin: capital and costs frozen at the first crossing
+            t_ruin, lw_ruin, flips_pre, spent_pre = t, lw, nflip, spent
     return dict(g=lw / T * 100, ruin=low < np.log(0.5), spent=spent * 100, modes=jobs, bans=nban, races=nrace,
-                faces=nface, metas=nmeta, gaps=ngap)
+                faces=nface, metas=nmeta, gaps=ngap,
+                g_abs=(lw_ruin if t_ruin >= 0 else lw) / T * 100, t_ruin=t_ruin, flips=nflip, sflip=sflip * 100,
+                flips_pre=flips_pre if t_ruin >= 0 else nflip, spent_pre=(spent_pre if t_ruin >= 0 else spent) * 100,
+                over=over * 100, t_disc=t_disc, g_after=((lw - lw_disc) / max(T - t_disc, 1) * 100) if t_disc >= 0 else None)
 
 
 def main():
