@@ -502,7 +502,7 @@ def run(engine, w, seed, T):
                 faces=nface, metas=nmeta, gaps=ngap,
                 g_abs=(lw_ruin if t_ruin >= 0 else lw) / T * 100, t_ruin=t_ruin, flips=nflip, sflip=sflip * 100,
                 flips_pre=flips_pre if t_ruin >= 0 else nflip, spent_pre=(spent_pre if t_ruin >= 0 else spent) * 100,
-                over=over * 100, t_disc=t_disc, g_after=((lw - lw_disc) / max(T - t_disc, 1) * 100) if t_disc >= 0 else None)
+                over=over * 100, lw_end=lw, lw_ruin=lw_ruin, lw_disc=lw_disc, t_disc=t_disc, g_after=((lw - lw_disc) / max(T - t_disc, 1) * 100) if t_disc >= 0 else None)
 
 
 def main():
