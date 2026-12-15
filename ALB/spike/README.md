@@ -25,6 +25,7 @@
 - `boss_ceiling.py` — §7.3 ボス戦の上限（本当の得を教えたボス戦型）: `python3 boss_ceiling.py 1500 [種] [base|wrong]`
 - `attack_eval.py` — §7.4 StrongEngine・MaxForwardEngine から取り出した攻めの部品を、オーケストレーターに一つずつ・全部・組み合わせで足して比較: `python3 attack_eval.py 500 400 71 172 273`。§7.5 の周辺機構の要素（P1〜P11）も同じスクリプトに入っている。§7.5 の表だけを出すには、名前で絞る: `python3 attack_eval.py 500 400 71 "B:" "B + ②⑬" "C:" "D:" " P"`
 - `ruin_eval.py` — §7.6 吸収的破滅（初回割れで資金と費用を固定）、実行前の予算判定、乱数の固定で数え直す: `python3 ruin_eval.py 500 400 172 273 374`
+- `entry_eval.py` — §7.7 攻めを初回半減で区切って測る（有利な筋への初投入の前後、引き直し予算の大きさ、世界ごとの対比較）: `python3 entry_eval.py 500 400 172 273 374`（確認は `python3 entry_eval.py 500 400 475 --only "B,B + ②⑬,B + ②⑬ + flip 20%"`）
 - `clues.py` — 萌芽の形以外の手がかり（長く見る、結果のつながり、文脈の札）: `python3 clues.py 60 240`
 
 StrongEngine は DecisionCompass のものを読み込む。`DC_ROOT` に DecisionCompass のチェックアウトを指定する。numpy が要る。
