@@ -183,6 +183,8 @@ def run(engine, w, seed, T):
                 act = "search" if t % H == 0 else "wait"
                 if act == "search" and since >= DW:
                     pass
+        if t == T - 1 and act in ("search", "flip", "slide"):
+            act = "bet" if e > 0 else "wait"
         # --- carry out
         if act == "bet":
             L = lines[bi]

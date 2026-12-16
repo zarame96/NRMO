@@ -112,7 +112,12 @@ FLIP_K = None     # v0.2 §7.8: after FLIP_K re-draws in a row whose new reading
                   #    search that finds a line reading above the line in play (+0.002). Observable information only.
 
 
-def run(engine, w, seed, T):
+def run(engine, w, seed, T, *, goal=None, plans=None):
+    pure = engine == "pure_attack"
+    if goal is not None and not pure:
+        raise ValueError("goal applies only to pure_attack")
+    if pure:
+        from pure_attack import choose
     if engine == "conductor":
         return run_serial("conductor", w, seed, T)
     rng = np.random.default_rng(seed)
@@ -123,6 +128,7 @@ def run(engine, w, seed, T):
     lines = [Line(m, rd(m)) for m in w["vis"]]
     for L in lines:
         L.orig = L.read0
+    prior = tuple(L.read0 for L in lines)
     lw, low, spent, peak = 0.0, 0.0, 0.0, 0.0
     cur, seg, rs = None, [], []
     stuck, cool, cusum, expect = 0, W, 0.0, None
@@ -185,7 +191,9 @@ def run(engine, w, seed, T):
                                            else wr.normal(w["hid_mu"] + 0.004, w["hid_sd"] + 0.004))
         if engine == "nothing":
             lw += np.log(1 - IDLE); continue
-        if EST == "oracle":
+        if pure:
+            ests = [est_model(L, t) for L in lines]
+        elif EST == "oracle":
             ests = [mu_now(L) for L in lines]     # diagnostic only: the true edge, wear included
         elif EST == "model":
             ests = [est_model(L, t) for L in lines]
@@ -266,7 +274,12 @@ def run(engine, w, seed, T):
             return min(c, key=lambda j: ests[j]) if c else None
 
         work, wj = None, None
-        if engine == "all-in":
+        if pure:
+            plan = choose(ests, [L.k for L in lines], prior, tries, s_hat, left, lw, goal)
+            pi, work, wj = plan.line, plan.work, plan.target
+            if plans is not None:
+                plans.append(plan)
+        elif engine == "all-in":
             opts = [("search", None, v_new("search"))]
             opts += [("slide", j, v_slide(j)) for j in range(len(lines))]
             dj = dead()
@@ -337,6 +350,9 @@ def run(engine, w, seed, T):
                     work = None
             elif t % H == 0 and (not STRICT or afford("search")):
                 work = "search"                      # resting: one cheap probe
+        # Work settles after the current return. No terminal resale or carry-over.
+        if left == 1:
+            work, wj = None, None
         if TRACE is not None:
             TRACE.append((t, work, wj, round(e,4), round(lines[pi].mu,4), [round(L.mu,4) for L in lines][:6], [round(x,4) for x in ests][:6]))
         # --- carry out capital
@@ -350,6 +366,8 @@ def run(engine, w, seed, T):
                   and getattr(Lp, "probes", 0) < PROBE_MAX):
                 x_force = XP; Lp.probes = getattr(Lp, "probes", 0) + 1
         betting = engine in ("base", "all-in", "orchestra") and (e > 0 or x_force is not None)
+        if pure:
+            betting = plan.fraction > 0
         if engine == "orchestra":
             idle = 0 if (betting or work is not None) else idle + 1
         if betting:
@@ -357,30 +375,33 @@ def run(engine, w, seed, T):
             if L is not cur:
                 close(t); cur = L; stuck, cool, cusum, expect = 0, W, 0.0, e
                 L.faces = 0
-            n_eff = len(seg[-W:]) + 4
-            e_bet = e - SHRINK * s_hat / np.sqrt(n_eff)
-            kf = 0.75 if (engine == "orchestra" and RACE and e > E_IN and (peak - lw) < np.log(1 / 0.95)) else 0.5
-            x = float(np.clip(kf * e_bet / s_hat ** 2, 0.0, XCAP if engine == "orchestra" else 1.0))
-            if kf > 0.5 and 0.5 * e_bet / s_hat ** 2 < XCAP:
-                nrace += 1                           # race changed the stake (not already at the cap)
-            if engine == "orchestra" and LADDER:
-                nb, rsum = getattr(L, "nb", 0), getattr(L, "rsum", 0.0)
-                stage = getattr(L, "stage", 0)
-                if stage == 0 and nb >= G1:
-                    stage = 1 if rsum > 0 else 0
-                    if rsum <= 0:
-                        L.nb, L.rsum = 0, 0.0          # gate 1 failed: start the probe again
-                elif stage == 1 and nb >= G2:
-                    stage = 2 if rsum > 0 else 0
-                    if rsum <= 0:
-                        L.nb, L.rsum = 0, 0.0
-                L.stage = stage
-                x *= (0.25, 0.6, 1.0)[stage]
-            if x_force is not None:
-                x = x_force
-            if engine == "orchestra" and RISK:
-                dd = peak - lw
-                x *= 1.0 if dd < np.log(1 / 0.9) else (0.5 if dd < np.log(1 / 0.8) else 0.25)
+            if pure:
+                x = plan.fraction
+            else:
+                n_eff = len(seg[-W:]) + 4
+                e_bet = e - SHRINK * s_hat / np.sqrt(n_eff)
+                kf = 0.75 if (engine == "orchestra" and RACE and e > E_IN and (peak - lw) < np.log(1 / 0.95)) else 0.5
+                x = float(np.clip(kf * e_bet / s_hat ** 2, 0.0, XCAP if engine == "orchestra" else 1.0))
+                if kf > 0.5 and 0.5 * e_bet / s_hat ** 2 < XCAP:
+                    nrace += 1                           # race changed the stake (not already at the cap)
+                if engine == "orchestra" and LADDER:
+                    nb, rsum = getattr(L, "nb", 0), getattr(L, "rsum", 0.0)
+                    stage = getattr(L, "stage", 0)
+                    if stage == 0 and nb >= G1:
+                        stage = 1 if rsum > 0 else 0
+                        if rsum <= 0:
+                            L.nb, L.rsum = 0, 0.0          # gate 1 failed: start the probe again
+                    elif stage == 1 and nb >= G2:
+                        stage = 2 if rsum > 0 else 0
+                        if rsum <= 0:
+                            L.nb, L.rsum = 0, 0.0
+                    L.stage = stage
+                    x *= (0.25, 0.6, 1.0)[stage]
+                if x_force is not None:
+                    x = x_force
+                if engine == "orchestra" and RISK:
+                    dd = peak - lw
+                    x *= 1.0 if dd < np.log(1 / 0.9) else (0.5 if dd < np.log(1 / 0.8) else 0.25)
             r = mu_now(L) + w["sig"] * (ev["z"] if FIXRNG else rng.standard_normal())
             if t_disc < 0 and mu_now(L) >= E_IN:
                 t_disc, lw_disc = t, lw
@@ -388,17 +409,17 @@ def run(engine, w, seed, T):
             lw += np.log(max(1 + x * r - (1 - x) * IDLE, 1e-9))
             seg.append(r); rs.append(r)
             L.nb, L.rsum = getattr(L, "nb", 0) + 1, getattr(L, "rsum", 0.0) + r
-            if EST == "bayes":
+            if not pure and EST == "bayes":
                 est(L, t); L.sw += r; L.sn += 1
-            if EST == "model":
+            if pure or EST == "model":
                 est_model(L, t); L.mw += r + pen(L); L.mn += 1; L.wh += 1
             ns += 1; sq += r * r
             s_hat = float(np.sqrt(max(sq / ns - (np.mean(rs[-50:]) ** 2), 1e-4))) if ns > 10 else s_hat
             cool -= 1
-            if READ != "sprt":
+            if not pure and READ != "sprt":
                 ref = expect if REF == "entry" else min(expect, E_IN)
                 cusum = max(0.0, cusum + (ref - r) - 0.5 * s_hat / np.sqrt(W))
-            if READ == "sprt":
+            if not pure and READ == "sprt":
                 d0 = E_IN
                 cusum = max(0.0, cusum + d0 / s_hat ** 2 * (d0 / 2 - r))
                 if cusum > H_STOP:
@@ -409,7 +430,7 @@ def run(engine, w, seed, T):
                         if WAKE:
                             rest_until, rest_wait = t, 2 * H
                     close(t); cur = None; cusum = 0.0
-            elif cool <= 0:
+            elif not pure and cool <= 0:
                 cool = W // D
                 stuck = stuck + 1 if np.sum(seg[-W:]) <= 0 else 0
                 h = len(seg) // 2
@@ -469,9 +490,9 @@ def run(engine, w, seed, T):
                 L.sw, L.sn = 0.0, 0.0
             if step > 0:
                 L.nb, L.rsum, L.stage, L.fails, L.ban, L.probes = 0, 0.0, 0, 0, -1, 0
-            if step > 0 and EST == "model" and hasattr(L, "mw"):
+            if step > 0 and (pure or EST == "model") and hasattr(L, "mw"):
                 L.mw += step * L.mn       # the rule moved by a known step: old results, moved with it
-            tries["slide"].append(step)
+            tries["slide"].append(step / .85**(L.k - 1) if pure else step)
         elif work == "flip":
             lw += np.log(1 - CF); spent += CF; jb -= CF
             L = lines[wj]
@@ -487,8 +508,9 @@ def run(engine, w, seed, T):
                 fmiss = fmiss + 1 if L.read0 <= e + 0.002 else 0
                 if fmiss >= FLIP_K and not foff:
                     foff, nfoff = True, nfoff + 1
+        active = betting if pure else e > 0
         for L in lines:
-            if L is not (lines[pi] if e > 0 else None):
+            if L is not (lines[pi] if active else None):
                 L.wear *= 1 - w["rec"]
                 if hasattr(L, "wh"):
                     L.wh *= 1 - REC_HAT
