@@ -1,5 +1,7 @@
 # ALB（Attack of Last Boss）
 
+[ASTRAVIA — Beyond the Horizon｜創設者の言葉と、利用者自身の Vision](../ASTRAVIA.md)
+
 ALB は勝利を追求する。NRMO は生存、StrongEngine は突破を追求し、天秤がその両立を判定する。どの未来を選ぶかは Human Sovereign が決める。
 
 **2026-12-17・D16**　StrongEngine を独立した「可能性拡張機構」と定義した。独立するのは探索と提案の権限。既存の Ω Full の移行は未実施。[決定と構成図](NRMO_ALB_ARCHITECTURE_v0.2.md) を参照。

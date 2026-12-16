@@ -1,5 +1,7 @@
 # NRMO / StrongEngine / ALB 統合アーキテクチャ設計メモ v0.2
 
+[ASTRAVIA — Beyond the Horizon｜創設者の言葉と、利用者自身の Vision](../ASTRAVIA.md)
+
 作成日: 2026-12-13
 状態: 決裁者の決定の記録と、理論実験（使い捨ての試作）の結果。仕様書ではない。
 前版: `NRMO_ALB_ARCHITECTURE_v0.1.md`（2026-09-16）。v0.1 と食い違う点は、本版の決定が優先する。
