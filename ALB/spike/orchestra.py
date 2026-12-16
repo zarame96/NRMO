@@ -107,6 +107,9 @@ FIXRNG = False    # the outside world and the opponent are drawn the same way wh
                   #    and work outcomes come from their own streams, one fixed set of draws per period
 STRICT = False    # spending budgets check "spent so far + the next action's cost" before the action (not "spent < budget")
 FLIP_BUD = None   # a budget for re-draws (flips) alone: FLIP_BUD of capital + SPEND_GAIN of the gains; other work is free
+FLIP_K = None     # v0.2 §7.8: after FLIP_K re-draws in a row whose new reading does not beat the line in play (+0.002),
+                  #    stop re-drawing; resume on a new observation: a surprise/decline signal on the line in play, or a
+                  #    search that finds a line reading above the line in play (+0.002). Observable information only.
 
 
 def run(engine, w, seed, T):
@@ -135,6 +138,7 @@ def run(engine, w, seed, T):
     meta_mode, meta_t, meta_hist = "calm", 0, dict(calm=[], attack=[])
     t_ruin, lw_ruin, nflip, sflip, flips_pre, spent_pre, t_disc, lw_disc = -1, 0.0, 0, 0.0, 0, 0.0, -1, 0.0
     over = -1.0
+    fmiss, foff, nfoff = 0, False, 0
 
     def mu_now(L):
         return L.mu - 0.01 * (1 - np.exp(-L.wear / w["tau"]))
@@ -296,6 +300,8 @@ def run(engine, w, seed, T):
                 nxt = cost[kind] if STRICT else 0.0
                 ok = SPEND_BASE >= 1 or (spent + nxt < SPEND_BASE + SPEND_GAIN * gains if not STRICT
                                          else spent + nxt <= SPEND_BASE + SPEND_GAIN * gains)
+                if FLIP_K is not None and kind == "flip" and foff:
+                    ok = False
                 if FLIP_BUD is not None and kind == "flip":
                     ok = ok and (sflip + nxt <= FLIP_BUD + SPEND_GAIN * gains if STRICT else sflip < FLIP_BUD + SPEND_GAIN * gains)
                 return ok
@@ -312,7 +318,7 @@ def run(engine, w, seed, T):
                 dj = dead()
                 if dj is not None:
                     cands.append(("flip", None, v_new("flip")))
-                if FLIP_BUD is not None or STRICT:
+                if FLIP_BUD is not None or STRICT or FLIP_K is not None:
                     cands = [c for c in cands if afford(c[0])]
                 if not cands:
                     cands = [("search", None, -1.0)]
@@ -433,6 +439,8 @@ def run(engine, w, seed, T):
                         play = None
                         if WAKE and (cusum > 2 * s_hat or decline):
                             rest_until, rest_wait = t, 2 * H
+                        if FLIP_K is not None and (cusum > 2 * s_hat or decline):
+                            foff, fmiss = False, 0           # the position may have changed: re-draws allowed again
                     close(t); cur = None; cusum = 0.0
         else:
             lw += np.log(1 - IDLE)
@@ -446,6 +454,8 @@ def run(engine, w, seed, T):
                     m = wr.normal(w["hid_mu"], w["hid_sd"]); L = Line(m, rd(m))
                 L.orig = L.read0; lines.append(L)
                 tries["search"].append(L.read0)
+                if FLIP_K is not None and L.read0 > e + 0.002:
+                    foff, fmiss = False, 0                   # a better line was seen: re-draws allowed again
             else:
                 tries["search"].append(-1.0)
         elif work == "slide":
@@ -473,6 +483,10 @@ def run(engine, w, seed, T):
             L.nb, L.rsum, L.stage, L.fails, L.ban, L.probes = 0, 0.0, 0, 0, -1, 0
             L.orig = None     # a flipped line is drawn with twice the spread: kept out of the world's spread (its reading is in tries["flip"])
             tries["flip"].append(L.read0)
+            if FLIP_K is not None:
+                fmiss = fmiss + 1 if L.read0 <= e + 0.002 else 0
+                if fmiss >= FLIP_K and not foff:
+                    foff, nfoff = True, nfoff + 1
         for L in lines:
             if L is not (lines[pi] if e > 0 else None):
                 L.wear *= 1 - w["rec"]
@@ -502,7 +516,7 @@ def run(engine, w, seed, T):
                 faces=nface, metas=nmeta, gaps=ngap,
                 g_abs=(lw_ruin if t_ruin >= 0 else lw) / T * 100, t_ruin=t_ruin, flips=nflip, sflip=sflip * 100,
                 flips_pre=flips_pre if t_ruin >= 0 else nflip, spent_pre=(spent_pre if t_ruin >= 0 else spent) * 100,
-                over=over * 100, lw_end=lw, lw_ruin=lw_ruin, lw_disc=lw_disc, t_disc=t_disc, g_after=((lw - lw_disc) / max(T - t_disc, 1) * 100) if t_disc >= 0 else None)
+                over=over * 100, flip_offs=nfoff, lw_end=lw, lw_ruin=lw_ruin, lw_disc=lw_disc, t_disc=t_disc, g_after=((lw - lw_disc) / max(T - t_disc, 1) * 100) if t_disc >= 0 else None)
 
 
 def main():
