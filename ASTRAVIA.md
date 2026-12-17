@@ -34,4 +34,4 @@ ASTRAVIA は、本人が選んだ Vision に照らして道を探す。創設者
 
 ALB と天秤が完成し、StrongEngine が独立して、五者が本人の Vision のもとに一つの体系として働くとき、ASTRAVIA は生まれる。
 
-[統合設計と決定記録（D16）](ALB/NRMO_ALB_ARCHITECTURE_v0.2.md) · [ALB の研究と試作](ALB/README.md)
+[開発方針とロードマップ](ASTRAVIA_ROADMAP.md) · [統合設計と決定記録（D16）](ALB/NRMO_ALB_ARCHITECTURE_v0.2.md) · [ALB の研究と試作](ALB/README.md)
