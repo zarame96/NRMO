@@ -11,7 +11,7 @@
 
 ## 構成
 - `NRMOIntegrated/` — 理論文書（LaTeX/PDF）、シミュレーション、開発履歴、憲法・仕様書
-  - `source/origin_2025-12-23/` — NRMO の原型（2025年12月の NRMO+ 論文）。原文のまま保存した歴史資料で、現在の規則ではない
+  - `source/origin_2025-12-20/`、`source/origin_2025-12-23/` — NRMO の原型（2025年12月の最初期の論文と、その拡張の NRMO+ 論文）。原文のまま保存した歴史資料で、現在の規則ではない
 - `research/` — 検証・調査資料
 
 実装（React/TypeScript PWA・Pythonエンジン）は別リポジトリ `DecisionCompass` で管理。
@@ -48,7 +48,7 @@ A personally developed decision theory framework. Its core idea: maximize forwar
 
 ### Contents
 - `NRMOIntegrated/` — Theory documents (LaTeX/PDF), simulations, development history, constitution and specifications
-  - `source/origin_2025-12-23/` — The origin paper of NRMO (NRMO+, December 2025), preserved verbatim as historical, non-normative material
+  - `source/origin_2025-12-20/`, `source/origin_2025-12-23/` — The origin papers of NRMO (the earliest paper and its NRMO+ extension, December 2025), preserved verbatim as historical, non-normative material
 - `research/` — Validation and research materials
 
 The implementation (React/TypeScript PWA + Python engine) is maintained in a separate repository, `DecisionCompass`.
