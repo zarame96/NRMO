@@ -69,6 +69,10 @@ The following files may continue to contain literal old-generation terminology. 
   - `MISSION-DEFENSE` references describe a defensive action-space extension.
   - They do not alter the canonical definition of MISSION as goal-constrained execution.
 
+- `source/origin_2025-12-23/`
+  - The origin paper of NRMO ("NRMO+"), supplied by the Human Sovereign and preserved verbatim.
+  - Its three layers (Survival Core / Venture Sleeve / Mission) are historical vocabulary, not current Operational Modes. See `source/origin_2025-12-23/SOURCE_MANIFEST.md`.
+
 - Any archive, validation snapshot, generated output, or versioned codebase under `archive/`, `v52_codebase/`, or equivalent historical directories.
   - Treat as implementation/version evidence, not current normative authority.
 

@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NRMO+：非破滅最大出力の拡張論文（有限期・未知破滅・凸性機会への補完）</title>
+
+<!-- MathJax -->
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] },
+  svg: { fontCache: 'global' }
+};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+
+<style>
+  :root{
+    --w: 980px;
+    --fg:#111;
+    --muted:#444;
+    --line:#bbb;
+    --box:#f7f7f7;
+    --box2:#fbfbfb;
+  }
+  body{
+    font-family: "Hiragino Mincho ProN","Hiragino Mincho Pro","Yu Mincho","YuMincho","Noto Serif JP","Times New Roman",serif;
+    max-width: var(--w);
+    margin: 34px auto;
+    padding: 0 18px 70px;
+    line-height: 1.78;
+    color: var(--fg);
+    background: #fff;
+  }
+  h1,h2,h3,h4{ font-weight: 700; margin-top: 1.9em; }
+  h1{ text-align:center; font-size:2.05em; margin-top: 0.8em;}
+  .subtitle{
+    text-align:center; font-style: italic; color: var(--muted);
+    margin: 0.55em 0 1.3em;
+  }
+  .meta{
+    text-align:center; color: var(--muted);
+    margin-bottom: 1.4em; font-size: 0.95em;
+  }
+  .toc{
+    border: 1px solid var(--line); background: var(--box2);
+    padding: 14px 16px; margin: 18px 0 28px;
+  }
+  .toc a{ color:#111; text-decoration:none; }
+  .toc a:hover{ text-decoration:underline; }
+  .box{
+    border: 1px solid var(--line); background: var(--box);
+    padding: 16px 18px; margin: 18px 0;
+  }
+  .callout{
+    border-left: 6px solid #222; background: var(--box2);
+    padding: 12px 14px; margin: 14px 0;
+  }
+  code{
+    background:#f0f0f0; padding: 2px 6px; border-radius: 4px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    font-size: 0.95em;
+  }
+  hr{ border: none; border-top: 1px solid var(--line); margin: 28px 0; }
+  table{
+    border-collapse: collapse; width: 100%;
+    margin: 16px 0; font-size: 0.98em;
+  }
+  th,td{ border: 1px solid #888; padding: 8px 10px; vertical-align: top; }
+  th{ background:#f2f2f2; }
+  ul{ margin: 0.6em 0 0.6em 1.2em; }
+  li{ margin: 0.35em 0; }
+  .small{ font-size: 0.95em; color: var(--muted); }
+  footer{
+    margin-top: 70px; font-size: 0.92em; color: var(--muted);
+    border-top: 1px solid var(--line); padding-top: 14px;
+  }
+</style>
+</head>
+
+<body>
+
+<h1>NRMO+：非破滅最大出力（Non-Ruin Maximum Output）の拡張</h1>
+<div class="subtitle">有限期間・未知の破滅・凸性機会に対する脆弱性を、設計として吸収する</div>
+<div class="meta small">単一HTML / MathJax対応（数式レンダリング）</div>
+
+<div class="toc">
+  <b>目次</b>
+  <ul>
+    <li><a href="#abstract">要旨</a></li>
+    <li><a href="#intro">1. 序論：破滅は「損失」ではなく「意思決定の終了」</a></li>
+    <li><a href="#problem">2. 問題設定：状態・破滅集合・出力</a></li>
+    <li><a href="#nrmo">3. 基本NRMO：長期優位の核</a></li>
+    <li><a href="#vuln">4. 数理的弱点：有限期・Turkey Problem・凸性機会</a></li>
+    <li><a href="#nrmo_plus">5. 提案：NRMO+（三層アーキテクチャ）</a></li>
+    <li><a href="#formal">6. 形式化：有限期目的・安全距離・限定責任化</a></li>
+    <li><a href="#props">7. 性質：有限期/長期の整合・未知破滅耐性・凸性保持</a></li>
+    <li><a href="#compare">8. 既存枠組みとの比較</a></li>
+    <li><a href="#practice">9. 実務含意：投資・事業・個人OS</a></li>
+    <li><a href="#examples">10. 数値例（3種）</a></li>
+    <li><a href="#limits">11. 限界と今後</a></li>
+    <li><a href="#conclusion">12. 結語</a></li>
+    <li><a href="#refs">References</a></li>
+  </ul>
+</div>
+
+<hr/>
+
+<section id="abstract">
+  <h2>要旨</h2>
+  <p>
+    長期の意思決定では、破滅は単なる大損失ではなく「将来の意思決定能力の喪失」を意味する。
+    基本NRMO（Non-Ruin Maximum Output）は、破滅を目的関数に含めずハード制約として排除し、
+    その内側で出力を最大化することで、反復可能性に基づく長期優位を得る。
+  </p>
+  <p>
+    一方で、(A) 有限回数ゲーム（勝者総取り・一発勝負）では期待値最大化に劣後し得る、
+    (B) 破滅集合の定義不全（Turkey Problem）により「安全の過信」が発生し得る、
+    (C) 凸性機会（爆発的上振れ）を破滅確率を理由に棄却し機会損失が増える、という脆弱性がある。
+  </p>
+  <p>
+    本稿はこれらを弱点として明示した上で、NRMOを単一モードではなく
+    <b>三層の制御体系（NRMO+）</b>へ拡張する。
+    具体的には、(i) 有限期では「目標達成確率」を目的とするミッションモード、
+    (ii) 未知破滅に備える安全距離（buffer）制約、
+    (iii) 凸性機会を限定責任化（損失上限固定）して採用するベンチャースリーブを導入する。
+    これにより、長期の非破滅性を維持しつつ、短期決戦と爆発的機会への対応を可能にする。
+  </p>
+</section>
+
+<section id="intro">
+  <h2>1. 序論：破滅は「損失」ではなく「意思決定の終了」</h2>
+  <p>
+    期待値最大化や効用最大化は、暗黙に「未来もゲームに参加できる」ことを仮定する。
+    しかし現実には、破産・法務事故・信用崩壊・健康破綻といった不可逆状態が存在し、
+    それは損失の大きさではなく「意思決定主体としての継続可能性」を奪う。
+  </p>
+  <div class="callout">
+    <b>核心：</b> 破滅は尾部リスクではない。吸収状態（absorbing state）であり、最適化の前提条件を破壊する。
+  </div>
+</section>
+
+<section id="problem">
+  <h2>2. 問題設定：状態・破滅集合・出力</h2>
+
+  <h3>2.1 状態</h3>
+  <p>時刻 $t \in \{0,1,2,\dots\}$ における状態を</p>
+  <p>$$S_t = (C_t, T_t, H_t, K_t) \in \mathcal{S}$$</p>
+  <p>
+    とする。$C_t$ は資本・流動性、$T_t$ は信用・法務・評判、$H_t$ は健康・認知資源、
+    $K_t$ は知識・優位性を表す。
+  </p>
+
+  <h3>2.2 行動と外生ショック</h3>
+  <p>行動 $a_t \in \mathcal{A}(S_t)$ と外生ショック $\xi_t$ により</p>
+  <p>$$S_{t+1} = f(S_t, a_t, \xi_t)$$</p>
+  <p>が決まる。$\xi_t$ の分布は未知であり、許容集合 $\mathcal{U}$（モデル不確実性）で表す。</p>
+
+  <h3>2.3 破滅集合</h3>
+  <p>破滅集合を</p>
+  <p>$$\mathcal{R} = \mathcal{R}_C \cup \mathcal{R}_T \cup \mathcal{R}_H$$</p>
+  <p>
+    とし、$\mathcal{R}_C,\mathcal{R}_T,\mathcal{R}_H$ はそれぞれ資本・信用・健康の不可逆破綻領域とする。
+    破滅は吸収的である：
+  </p>
+  <p>$$S_t \in \mathcal{R} \Rightarrow S_{t+k}\in \mathcal{R}\quad(\forall k>0).$$</p>
+
+  <h3>2.4 出力</h3>
+  <p>各時刻の出力を $O_t=g(S_t,a_t)$ とし、割引 $\gamma\in(0,1]$ で累積出力を評価する：</p>
+  <p>$$J(\pi;P)=\mathbb{E}_P\left[\sum_{t=0}^{\infty}\gamma^t O_t\right].$$</p>
+</section>
+
+<section id="nrmo">
+  <h2>3. 基本NRMO：長期優位の核</h2>
+  <p>
+    基本NRMOは「破滅をハード制約として排除し、その内側で出力を最大化する」。
+    形式的には、頑健（worst-case）な目的と非破滅制約を組み合わせる：
+  </p>
+  <div class="box">
+    <p>
+      $$\max_{\pi}\ \inf_{P\in\mathcal{U}}\ \mathbb{E}_P\left[\sum_{t=0}^{\infty}\gamma^t O_t\right]$$
+      $$\text{s.t.}\quad \sup_{P\in\mathcal{U}}P\left(\exists t:\ S_t\in\mathcal{R}\right)\le \varepsilon_\infty \approx 0.$$
+    </p>
+  </div>
+  <p>
+    この構造は、反復可能性（repeatability）により長期で支配的になる。
+    ただし「$\varepsilon_\infty=0$ を盲信する」設計は、次節の弱点を露呈する。
+  </p>
+</section>
+
+<section id="vuln">
+  <h2>4. 数理的弱点（Gemini指摘）：有限期・Turkey Problem・凸性機会</h2>
+
+  <h3>4.1 有限回数ゲームにおける劣後性</h3>
+  <p>
+    $N=1$ の一発勝負では、破滅確率を許容して期待値を最大化する戦略が勝つ場合がある。
+    例：特攻 $A$（成功で $+100$、失敗で死、$p=0.1$）と、安全 $B$（成功で $+5$、$p=0$）。
+  </p>
+  <p>
+    $$\mathbb{E}[A]=0.9\times 100=90 \gg \mathbb{E}[B]=5.$$
+  </p>
+  <p>
+    短期決戦や勝者総取りトーナメントでは、基本NRMO（生存絶対）が戦略的に不利になり得る。
+  </p>
+
+  <h3>4.2 破滅集合の定義不全（Turkey Problem）</h3>
+  <p>
+    モデル上の破滅集合 $\mathcal{R}_{model}$ が真の破滅集合 $\mathcal{R}_{true}$ を包含しない場合：
+  </p>
+  <p>
+    $$\mathcal{R}_{true}\setminus \mathcal{R}_{model}\neq\emptyset\quad \Rightarrow\quad
+      P(S_t\in\mathcal{R}_{model})=0\ \text{でも}\ P(S_t\in\mathcal{R}_{true})>0.$$
+  </p>
+  <p>
+    「制約を守っている」という過信が、バッファ不足の最適化を誘発する危険がある。
+  </p>
+
+  <h3>4.3 凸性機会の完全棄却（機会損失）</h3>
+  <p>
+    期待値が巨大でも、わずかな破滅確率がある賭け（例：99.9%で100倍、0.1%で破産）を、
+    $\varepsilon_\infty\approx0$ 制約が棄却してしまう。
+    その結果、スタートアップ・初期技術・限定された爆発機会を見送る機会損失が増え得る。
+  </p>
+</section>
+
+<section id="nrmo_plus">
+  <h2>5. 提案：NRMO+（三層アーキテクチャ）</h2>
+  <p>
+    上記弱点は「NRMOの否定」ではなく、「単一モードの固定化」に起因する。
+    NRMO+は、<b>生存コア</b>を保ったまま、有限期と凸性を別レイヤで取り扱う。
+  </p>
+
+  <table>
+    <tr>
+      <th>レイヤ</th><th>目的</th><th>制約</th><th>扱うべき世界</th>
+    </tr>
+    <tr>
+      <td><b>Layer 1: Survival Core</b></td>
+      <td>長期の継続（意思決定能力の維持）</td>
+      <td>非破滅（ほぼ0）＋安全距離バッファ</td>
+      <td>常時・基盤</td>
+    </tr>
+    <tr>
+      <td><b>Layer 2: Venture Sleeve</b></td>
+      <td>凸性機会（上振れ探索）</td>
+      <td>損失上限固定（限定責任）</td>
+      <td>希少な爆発機会</td>
+    </tr>
+    <tr>
+      <td><b>Layer 3: Mission / Tournament Mode</b></td>
+      <td>有限期の目標達成確率最大化</td>
+      <td>許容破滅確率 $\varepsilon_N$ を設計</td>
+      <td>勝者総取り・締切</td>
+    </tr>
+  </table>
+
+  <div class="callout">
+    <b>設計原則：</b> 「全体破滅」になるリスクを、構造で切り離す。<br/>
+    生存はLayer1で守り、攻めはLayer2/3で“限定責任化”して許す。
+  </div>
+</section>
+
+<section id="formal">
+  <h2>6. 形式化：有限期目的・安全距離・限定責任化</h2>
+
+  <h3>6.1 Layer 1（Survival Core）：非破滅＋安全距離</h3>
+  <p>
+    基本NRMOの非破滅制約に加え、Turkey Problem を吸収するために
+    <b>安全距離（buffer margin）</b>を義務化する：
+  </p>
+  <div class="box">
+    <p>
+      非破滅（モデル内）：$$\sup_{P\in\mathcal U}P(\exists t:\ S_t\in\mathcal R_{model}) \le \varepsilon_\infty.$$
+      安全距離（過信防止）：$$d(S_t,\mathcal R_{model}) \ge m \quad (\forall t).$$
+    </p>
+  </div>
+  <p class="small">
+    ※ $d(\cdot,\cdot)$ は状態空間上の距離（実務では「現金余力」「信用余白」「睡眠・稼働余白」等の下限を束ねた指標で代用）。
+  </p>
+
+  <h3>6.2 Layer 2（Venture Sleeve）：凸性を限定責任化して採用</h3>
+  <p>
+    凸性機会は「全体資源で賭ける」から破滅になる。NRMO+は賭けを
+    <b>分離したベンチャー枠</b>に限定し、最悪損失を固定する：
+  </p>
+  <div class="box">
+    <p>
+      ベンチャー枠の損失上限：$$\max\text{Loss}(\pi_{V}) \le B_{V}.$$
+      かつ、Layer1（生存コア）の状態へ伝播しない：$$S^{core}_t \not\leftarrow S^{venture}_t\ \text{（資本・信用・健康の切り離し）}.$$
+    </p>
+  </div>
+  <p>
+    これにより「0.1%で破産」を「0.1%でベンチャー枠を失う」に変換し、凸性を保持したまま全体破滅を回避する。
+  </p>
+
+  <h3>6.3 Layer 3（Mission / Tournament）：有限期で目的を切替</h3>
+  <p>
+    有限期 $N$ と目標 $G$ が与えられる場合、目的関数を「累積期待値」から
+    「目標達成確率」に切り替える：
+  </p>
+  <div class="box">
+    <p>
+      $$\max_{\pi}\ \inf_{P\in\mathcal U}\ P\!\left(\sum_{t=0}^{N-1} O_t \ge G\right)$$
+      $$\text{s.t.}\quad \sup_{P\in\mathcal U}P(\exists t\le N:\ S_t\in\mathcal R)\le \varepsilon_N.$$
+    </p>
+  </div>
+  <p>
+    $\varepsilon_N$ は「勝つための必要経費」になり得るが、Layer1を侵食しない設計（限定責任・資源切り離し）で実行する。
+  </p>
+
+  <h3>6.4 Exit Rule（機械的撤退）</h3>
+  <p>
+    モデル誤差下では、出口条件（撤退）は推定より強い。停止時刻 $\tau_{exit}$ を停止規則で定義する：
+  </p>
+  <p>
+    $$\tau_{exit}=\inf\{t:\ \phi(S_t)\le \theta\},\quad t\ge \tau_{exit}\Rightarrow a_t=\text{Exit}.$$
+  </p>
+</section>
+
+<section id="props">
+  <h2>7. 性質：有限期/長期の整合・未知破滅耐性・凸性保持</h2>
+
+  <h3>7.1 整合性（レイヤ分離による矛盾回避）</h3>
+  <p>
+    Layer1が「継続」を担保することで、Layer2/3の失敗が全体破滅に波及しない。
+    したがって、短期最適（Mission）と長期最適（Survival）が構造的に両立する。
+  </p>
+  <div class="callout">
+    <b>要点：</b> 「短期は短期のゲーム」を認める。ただし“全体破滅”へ接続させない。
+  </div>
+
+  <h3>7.2 Turkey Problemへの耐性（安全距離 $m$）</h3>
+  <p>
+    $\mathcal R_{model}$ が過小であっても、境界から距離 $m$ を確保していれば、
+    未知破滅が「境界近傍に潜む」タイプの誤差に対して頑健になる（過信による最適化暴走を抑制）。
+  </p>
+
+  <h3>7.3 凸性機会の保存（限定責任化）</h3>
+  <p>
+    ベンチャー枠の最大損失 $B_V$ を固定することで、
+    上振れ（凸性）を保持したまま、全体破滅制約を破らない探索が可能になる。
+  </p>
+</section>
+
+<section id="compare">
+  <h2>8. 既存枠組みとの比較</h2>
+
+  <table>
+    <tr>
+      <th>枠組み</th><th>破滅の扱い</th><th>有限期</th><th>未知破滅</th><th>凸性機会</th>
+    </tr>
+    <tr>
+      <td>期待効用（EUT）</td><td>ペナルティ</td><td>強いことがある</td><td>過信し得る</td><td>取り得る</td>
+    </tr>
+    <tr>
+      <td>Kelly</td><td>暗黙（$\log 0$）</td><td>条件付き</td><td>モデル誤差に弱い</td><td>取り得る</td>
+    </tr>
+    <tr>
+      <td>基本NRMO</td><td>ハード制約（ほぼ0）</td><td>弱いことがある</td><td>定義不全が危険</td><td>棄却しがち</td>
+    </tr>
+    <tr>
+      <td><b>NRMO+</b></td><td><b>ハード制約＋安全距離＋限定責任</b></td><td><b>目的切替で対応</b></td><td><b>バッファで吸収</b></td><td><b>枠分離で採用</b></td>
+    </tr>
+  </table>
+</section>
+
+<section id="practice">
+  <h2>9. 実務含意：投資・事業・個人OS</h2>
+
+  <h3>9.1 投資（ポートフォリオ）</h3>
+  <ul>
+    <li><b>Layer1（コア）</b>：追証・強制清算・流動性死を構造的に避ける。安全距離（現金余力、信用余白）を固定。</li>
+    <li><b>Layer2（ベンチャー）</b>：上振れ探索は枠分離し、最大損失 $B_V$ を固定（全体資本に波及させない）。</li>
+    <li><b>Layer3（短期勝負）</b>：締切イベント（例：調達、M&A、期末）では「達成確率」を最適化。ただし全体破滅を切り離す。</li>
+  </ul>
+
+  <h3>9.2 事業（信用・法務）</h3>
+  <ul>
+    <li>法務・信用の破滅は期待値で相殺しない（禁則）。Layer1の破滅集合に置く。</li>
+    <li>Turkey Problem対策として「安全距離（余白）」をKPI化し、利益KPIより優先。</li>
+    <li>ベンチャー型の新規施策は、損失上限・停止条件を契約/ルール化して限定責任化。</li>
+  </ul>
+
+  <h3>9.3 個人（健康・認知）</h3>
+  <ul>
+    <li>睡眠・回復・認知資源は目的ではなく制約（Layer1）に置く。</li>
+    <li>短期最大化で $H_t$ を削る最適化は、長期の意思決定能力を破壊し、総出力を下げる。</li>
+  </ul>
+</section>
+
+<section id="examples">
+  <h2>10. 数値例（3種）</h2>
+
+  <h3>10.1 有限期の劣後（再掲）とNRMO+での吸収</h3>
+  <p>
+    特攻 $A$：成功で $+100$、失敗で死（$p=0.1$）。安全 $B$：$+5$、$p=0$。
+    $$\mathbb{E}[A]=90 \gg \mathbb{E}[B]=5.$$
+  </p>
+  <p>
+    NRMO+では、$A$ を全体で禁止するのではなく、<b>Layer3（Mission）</b>の枠内で
+    $\varepsilon_N$ を設計し、かつ Layer1 に波及させない（限定責任化）ことで採用余地を作る。
+  </p>
+
+  <h3>10.2 Turkey Problem：安全距離の効果（概念例）</h3>
+  <p>
+    モデル破滅 $\mathcal R_{model}$ が真の破滅 $\mathcal R_{true}$ を過小評価していても、
+    状態が境界から距離 $m$ を保てば、未知破滅が「境界近傍」に潜むタイプの誤差に対して耐性が増す。
+  </p>
+  <div class="box">
+    <p>
+      $$P(S_t\in\mathcal R_{model})\approx 0\ \text{でも}\ P(S_t\in\mathcal R_{true})>0$$
+      に備え、$$d(S_t,\mathcal R_{model})\ge m$$ を義務化する。
+    </p>
+  </div>
+
+  <h3>10.3 凸性機会：破産を「枠の全損」に変換する</h3>
+  <p>
+    99.9%で100倍、0.1%で破産の賭けは、全体資本で行えば破滅制約により棄却される。
+    しかしベンチャー枠 $B_V$ に限定すれば、「0.1%で全体破滅」を「0.1%で $B_V$ の損失」に変換できる。
+  </p>
+  <div class="callout">
+    <b>要点：</b> 凸性は歓迎する。ただし破滅に接続しない「形」に変換してから採用する。
+  </div>
+</section>
+
+<section id="limits">
+  <h2>11. 限界と今後</h2>
+  <ul>
+    <li><b>距離 $m$ の設計</b>：安全距離は万能ではない。未知破滅が境界から離れた場所に現れる場合、別の冗長性が必要。</li>
+    <li><b>切り離しの実装</b>：資本・信用・健康の「伝播遮断」は制度・契約・生活設計の実装を要する。</li>
+    <li><b>パラメータ設計</b>：$\varepsilon_N, B_V, m$ は文脈依存であり、標準化には追加研究が必要。</li>
+    <li><b>計算</b>：多次元状態・不確実性集合の下で最適政策を計算するアルゴリズムの設計が必要。</li>
+  </ul>
+</section>
+
+<section id="conclusion">
+  <h2>12. 結語</h2>
+  <p>
+    基本NRMOは長期の非破滅最適化として強力だが、有限期・未知破滅・凸性機会に対する脆弱性を持ちうる。
+    NRMO+はそれを「例外処理」ではなく「設計」として吸収する：生存コアを守り、攻めを限定責任化して許し、
+    有限期は目的関数を切り替える。
+  </p>
+  <div class="callout">
+    <b>結論：</b> 生存は嗜好ではない。前提条件である。<br/>
+    ただし「勝つための短期」や「爆発的機会」は、前提条件を壊さない形に変換すれば取りにいける。
+  </div>
+</section>
+
+<section id="refs">
+  <h2>References</h2>
+  <ol>
+    <li>von Neumann, J., &amp; Morgenstern, O. (1944). <i>Theory of Games and Economic Behavior</i>. Princeton University Press.</li>
+    <li>Savage, L. J. (1954). <i>The Foundations of Statistics</i>. Wiley.</li>
+    <li>Kelly, J. L. (1956). A new interpretation of information rate. <i>Bell System Technical Journal</i>, 35(4), 917–926.</li>
+    <li>Markowitz, H. (1952). Portfolio selection. <i>The Journal of Finance</i>, 7(1), 77–91.</li>
+    <li>Hansen, L. P., &amp; Sargent, T. J. (2008). <i>Robustness</i>. Princeton University Press.</li>
+    <li>Ben-Tal, A., El Ghaoui, L., &amp; Nemirovski, A. (2009). <i>Robust Optimization</i>. Princeton University Press.</li>
+    <li>Artzner, P., Delbaen, F., Eber, J. M., &amp; Heath, D. (1999). Coherent measures of risk. <i>Mathematical Finance</i>, 9(3), 203–228.</li>
+    <li>Fleming, W. H., &amp; McEneaney, W. M. (1995). Risk-sensitive control on an infinite time horizon. <i>SIAM Journal on Control and Optimization</i>, 33(6), 1881–1915.</li>
+    <li>Chow, Y., et al. (2017). Risk-constrained reinforcement learning with percentile risk criteria. <i>JMLR</i>, 18, 1–51.</li>
+    <li>Taleb, N. N. (2010). <i>The Black Swan</i>. Random House.</li>
+    <li>Taleb, N. N. (2012). <i>Antifragile</i>. Random House.</li>
+  </ol>
+  <p class="small">
+    ※ 本稿は既存研究の完全網羅ではなく、NRMO+の位置づけ（制約・頑健・リスク制御・反復最適化）に必要な最低限を引用する。
+  </p>
+</section>
+
+<footer>
+  <p>
+    保存名例：<code>nrmo_plus_paper.html</code><br/>
+    ブラウザで開く → 印刷 → PDF で配布可能。MathJaxはCDN依存（オフライン化も可能）。
+  </p>
+</footer>
+
+</body>
+</html>
