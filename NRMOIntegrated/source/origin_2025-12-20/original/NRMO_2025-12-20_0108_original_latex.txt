@@ -1,0 +1,176 @@
+\documentclass[11pt]{article}
+
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{amsthm}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+\geometry{margin=1in}
+
+\title{
+Non-Ruin Maximum Output:\\
+A Survivability-First Optimization Framework\\
+under Deep Uncertainty
+}
+
+\author{
+Anonymous Author
+}
+
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Long-horizon decision-making under uncertainty is fundamentally constrained by the possibility of irreversible failure.
+However, most classical frameworks—including expected utility maximization, Kelly criterion, and risk-sensitive control—
+treat ruin as a low-probability outcome to be penalized rather than as a forbidden state.
+
+This paper introduces \emph{Non-Ruin Maximum Output (NRMO)}, a survivability-first optimization framework in which ruin
+is imposed as a hard constraint rather than an objective trade-off.
+We model decision-making as a robust optimization problem with unknown exogenous uncertainty and define a ruin set
+representing irreversible loss of decision-making capacity across capital, trust, and health dimensions.
+
+NRMO explicitly separates control-induced ruin from exogenous shock risk, restricting admissible policies to those
+that eliminate ruin paths attributable to the decision-maker while mitigating external risk via structural buffers
+and exit rules.
+We show that even arbitrarily small ruin probabilities induce first-order degradation in long-horizon expected output,
+and that only non-ruin policies admit unbounded cumulative output under repetition.
+
+The proposed framework generalizes beyond financial wealth and remains valid under model uncertainty, fat-tailed risks,
+and multi-dimensional irreversibility.
+NRMO provides a principled foundation for decision-making systems where survival is a prerequisite for optimization
+rather than a preference within it.
+\end{abstract}
+
+\section{Introduction}
+
+Decision-making under uncertainty is traditionally framed as a problem of preference aggregation, where agents trade
+off risk and reward through utility functions.
+This paradigm implicitly assumes that all outcomes are comparable and recoverable.
+
+In many real-world environments, however, decision processes exhibit irreversibility.
+A single failure may permanently eliminate future participation through bankruptcy, legal exclusion, reputational
+collapse, or cognitive impairment.
+
+Despite this, dominant frameworks continue to treat ruin as an extreme but admissible outcome.
+As a result, strategies with small but positive ruin probabilities are routinely endorsed.
+
+This paper argues that such formulations are structurally misaligned with long-horizon decision-making.
+When ruin is irreversible, it cannot be meaningfully traded against expected output.
+
+We propose \emph{Non-Ruin Maximum Output (NRMO)}, a framework that reorders the optimization problem:
+survival is imposed as a hard constraint, and output is maximized only within the surviving policy space.
+
+\section{Related Work}
+
+[Related Work section as previously defined]
+
+\section{Problem Formulation}
+
+\subsection{Time and State Space}
+
+We consider a discrete-time decision process indexed by
+\[
+t \in \mathbb{N}.
+\]
+
+The system state at time $t$ is represented by
+\[
+S_t = (C_t, T_t, H_t, K_t) \in \mathcal{S},
+\]
+where $C_t$ denotes capital resources, $T_t$ trust and legal standing,
+$H_t$ health and cognitive capacity, and $K_t$ accumulated knowledge.
+
+\subsection{Actions and Uncertainty}
+
+At each time $t$, the decision-maker selects an action
+\[
+a_t \in \mathcal{A}(S_t).
+\]
+
+State transitions are governed by
+\[
+S_{t+1} = f(S_t, a_t, \xi_t),
+\]
+where $\xi_t$ is an exogenous shock drawn from an unknown distribution.
+
+\section{Ruin as an Absorbing Constraint}
+
+We define a ruin set
+\[
+\mathcal{R} = \mathcal{R}_C \cup \mathcal{R}_T \cup \mathcal{R}_H,
+\]
+representing irreversible loss of decision capacity.
+
+Once the system enters $\mathcal{R}$, it remains there for all future time steps.
+
+\section{NRMO Optimization Problem}
+
+The NRMO problem is defined as
+\[
+\max_{\pi}
+\inf_{P \in \mathcal{U}}
+\mathbb{E}_P
+\left[
+\sum_{t=0}^{\infty} \gamma^t O_t
+\right]
+\]
+subject to
+\[
+P(\exists t : S_t^\pi \in \mathcal{R} \mid \pi) = 0,
+\]
+and bounded loss and explicit exit rules.
+
+\section{Theoretical Properties}
+
+[Section 5 as previously defined]
+
+\section{Comparison with Existing Frameworks}
+
+[Section 6 as previously defined]
+
+\section{Practical Implications}
+
+[Section 7 as previously defined]
+
+\section{Limitations and Future Work}
+
+[Section 8 as previously defined]
+
+\section{Conclusion}
+
+When irreversible failure is possible, optimization must begin with survival.
+Output can only be maximized by those who remain able to decide.
+
+\begin{thebibliography}{99}
+
+\bibitem{vonNeumann1944}
+von Neumann, J., \& Morgenstern, O. (1944).
+\emph{Theory of Games and Economic Behavior}.
+Princeton University Press.
+
+\bibitem{Kelly1956}
+Kelly, J. L. (1956).
+A new interpretation of information rate.
+\emph{Bell System Technical Journal}, 35(4), 917--926.
+
+\bibitem{HansenSargent2008}
+Hansen, L. P., \& Sargent, T. J. (2008).
+\emph{Robustness}.
+Princeton University Press.
+
+% (その他 Reference をここに追加)
+
+\end{thebibliography}
+
+\appendix
+
+\section{Illustrative Numerical Example}
+
+[Appendix A as previously defined]
+
+\end{document}

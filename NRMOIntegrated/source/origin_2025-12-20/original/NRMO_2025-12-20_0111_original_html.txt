@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Non-Ruin Maximum Output (NRMO)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<!-- MathJax -->
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] },
+  svg: { fontCache: 'global' }
+};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+
+<style>
+body {
+  font-family: "Times New Roman", Georgia, serif;
+  max-width: 900px;
+  margin: 40px auto;
+  padding: 0 20px;
+  line-height: 1.65;
+  color: #111;
+}
+h1, h2, h3 {
+  font-weight: bold;
+  margin-top: 1.8em;
+}
+h1 {
+  text-align: center;
+  font-size: 2.2em;
+}
+.subtitle {
+  text-align: center;
+  font-style: italic;
+  margin-bottom: 2em;
+}
+.abstract {
+  border: 1px solid #aaa;
+  background: #f9f9f9;
+  padding: 20px;
+}
+code {
+  background: #f0f0f0;
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 20px 0;
+}
+table th, table td {
+  border: 1px solid #888;
+  padding: 8px;
+}
+footer {
+  margin-top: 80px;
+  font-size: 0.9em;
+  color: #555;
+}
+</style>
+</head>
+
+<body>
+
+<h1>Non-Ruin Maximum Output</h1>
+<div class="subtitle">
+A Survivability-First Optimization Framework under Deep Uncertainty
+</div>
+
+<div class="abstract">
+<h2>Abstract</h2>
+<p>
+Long-horizon decision-making under uncertainty is fundamentally constrained by the
+possibility of irreversible failure. However, most classical frameworks—including
+expected utility maximization, Kelly criterion, and risk-sensitive control—treat ruin
+as a low-probability outcome to be penalized rather than as a forbidden state.
+</p>
+<p>
+This paper introduces <b>Non-Ruin Maximum Output (NRMO)</b>, a survivability-first
+optimization framework in which ruin is imposed as a hard constraint rather than an
+objective trade-off. We model decision-making as a robust optimization problem with
+unknown exogenous uncertainty and define a ruin set representing irreversible loss of
+decision-making capacity across capital, trust, and health dimensions.
+</p>
+<p>
+NRMO explicitly separates control-induced ruin from exogenous shock risk, restricting
+admissible policies to those that eliminate ruin paths attributable to the decision-maker
+while mitigating external risk via structural buffers and exit rules. We show that even
+arbitrarily small ruin probabilities induce first-order degradation in long-horizon
+expected output, and that only non-ruin policies admit unbounded cumulative output
+under repetition.
+</p>
+<p>
+The proposed framework generalizes beyond financial wealth and remains valid under
+model uncertainty, fat-tailed risks, and multi-dimensional irreversibility. NRMO
+provides a principled foundation for decision-making systems where survival is a
+prerequisite for optimization rather than a preference within it.
+</p>
+</div>
+
+<h2>1. Introduction</h2>
+<p>
+Decision-making under uncertainty is traditionally framed as a problem of preference
+aggregation, where agents trade off risk and reward through utility functions.
+This paradigm implicitly assumes that all outcomes are comparable and recoverable.
+</p>
+<p>
+In many real-world environments, however, decision processes exhibit irreversibility.
+A single failure may permanently eliminate future participation through bankruptcy,
+legal exclusion, reputational collapse, or cognitive impairment.
+</p>
+<p>
+This paper argues that such formulations are structurally misaligned with long-horizon
+decision-making. When ruin is irreversible, it cannot be meaningfully traded against
+expected output.
+</p>
+
+<h2>2. Related Work</h2>
+<p>
+Existing decision-theoretic frameworks—including expected utility theory, the Kelly
+criterion, risk-sensitive control, and robust optimization—embed ruin within the
+objective function. NRMO departs from this tradition by enforcing survival as a hard
+constraint.
+</p>
+
+<h2>3. Problem Formulation</h2>
+
+<h3>3.1 Time and State Space</h3>
+<p>
+We consider a discrete-time process indexed by $t \in \mathbb{N}$.
+</p>
+<p>
+The system state is
+$$
+S_t = (C_t, T_t, H_t, K_t)
+$$
+where $C_t$ denotes capital, $T_t$ trust/legal standing, $H_t$ health and cognition,
+and $K_t$ accumulated knowledge.
+</p>
+
+<h3>3.2 Actions and Uncertainty</h3>
+<p>
+At each time $t$, an action $a_t \in \mathcal{A}(S_t)$ is selected.
+</p>
+<p>
+State evolution follows
+$$
+S_{t+1} = f(S_t, a_t, \xi_t)
+$$
+where $\xi_t$ is an exogenous shock with unknown distribution.
+</p>
+
+<h2>4. Ruin as an Absorbing Constraint</h2>
+<p>
+Define the ruin set
+$$
+\mathcal{R} = \mathcal{R}_C \cup \mathcal{R}_T \cup \mathcal{R}_H
+$$
+where ruin corresponds to irreversible loss of decision-making capacity.
+</p>
+<p>
+Once entered, ruin is absorbing:
+$$
+S_t \in \mathcal{R} \Rightarrow S_{t+k} \in \mathcal{R},\ \forall k>0
+$$
+</p>
+
+<h2>5. NRMO Optimization Problem</h2>
+<p>
+The NRMO problem is defined as:
+$$
+\max_{\pi}
+\inf_{P \in \mathcal{U}}
+\mathbb{E}_P\left[
+\sum_{t=0}^{\infty} \gamma^t O_t
+\right]
+$$
+subject to
+$$
+P(\exists t : S_t^\pi \in \mathcal{R} \mid \pi) = 0
+$$
+and bounded loss and explicit exit rules.
+</p>
+
+<h2>6. Theoretical Properties</h2>
+
+<h3>6.1 Ruin Sensitivity</h3>
+<p>
+Let $\tau_{\mathcal{R}}$ denote the ruin hitting time. Expected output satisfies:
+$$
+J(\pi) = (1 - p)\,\mathbb{E}[J \mid \tau_{\mathcal{R}} = \infty]
+$$
+where $p = P(\tau_{\mathcal{R}} < \infty)$.
+</p>
+
+<h3>6.2 Repeatability Dominance</h3>
+<p>
+Only policies with $p = 0$ admit unbounded cumulative output under repetition.
+</p>
+
+<h2>7. Comparison with Existing Frameworks</h2>
+<table>
+<tr><th>Framework</th><th>Ruin Treatment</th><th>Asymptotic Validity</th></tr>
+<tr><td>Expected Utility</td><td>Penalized</td><td>Weak</td></tr>
+<tr><td>Kelly Criterion</td><td>Implicit</td><td>Conditional</td></tr>
+<tr><td><b>NRMO</b></td><td><b>Hard Constraint</b></td><td><b>Strong</b></td></tr>
+</table>
+
+<h2>8. Practical Implications</h2>
+<p>
+NRMO applies to investment, organizational strategy, and individual decision-making
+where irreversible failure modes exist. It enables aggressive optimization within
+bounded-loss structures.
+</p>
+
+<h2>9. Limitations and Future Work</h2>
+<p>
+Ruin thresholds are context-dependent. Future work includes computational
+approximation of NRMO policies and multi-agent extensions.
+</p>
+
+<h2>10. Conclusion</h2>
+<p>
+When irreversible failure is possible, optimization must begin with survival.
+Output can only be maximized by those who remain able to decide.
+</p>
+
+<footer>
+<p>
+Non-Ruin Maximum Output (NRMO)<br>
+Complete working draft (HTML + MathJax)
+</p>
+</footer>
+
+</body>
+</html>
